@@ -1,0 +1,288 @@
+{% extends "base.html" %}
+{% block title %}Patient Passbook{% endblock %}
+
+{% block content %}
+<div class="page-container">
+
+  <div class="page-header">
+    <div>
+      <h1 class="page-title" data-i18n="passbook_title">Health Passbook</h1>
+      {% if patient %}
+      <p class="page-subtitle text-muted">
+        {{ patient.name if patient.name is defined else '' }}
+        {% if patient.patient_id %}
+        · <code>{{ patient.patient_id }}</code>
+        {% endif %}
+      </p>
+      {% endif %}
+    </div>
+    {% if current_role == 'ADMIN' %}
+    <div class="d-flex gap-2">
+      <form class="d-flex gap-2" method="GET" action="{{ url_for('patient_passbook') }}">
+        <input type="text" class="form-control" name="patient_id"
+               placeholder="Patient ID or Phone"
+               value="{{ patient_id or '' }}"
+               aria-label="Search patient" />
+        <button type="submit" class="btn btn-teal">
+          <i class="bi bi-search"></i>
+        </button>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+
+  {% if not patient and current_role != 'PATIENT' %}
+  <!-- Search prompt for admin -->
+  <div class="empty-state py-5">
+    <i class="bi bi-search empty-state-icon"></i>
+    <p class="empty-state-text" data-i18n="passbook_search_prompt">
+      Enter a Patient ID to view their health record.
+    </p>
+  </div>
+
+  {% elif not patient and current_role == 'PATIENT' %}
+  <!-- Patient not registered yet -->
+  <div class="empty-state py-5">
+    <i class="bi bi-person-plus-fill empty-state-icon"></i>
+    <p class="empty-state-text" data-i18n="passbook_not_registered">
+      You are not yet registered as a patient.
+    </p>
+    <a href="{{ url_for('patient_register') }}" class="btn btn-teal" data-i18n="btn_register">Register Now</a>
+  </div>
+
+  {% else %}
+
+  <!-- Patient info card -->
+  {% if patient %}
+  <div class="patient-info-card mb-4">
+    <div class="patient-avatar">{{ patient.name[0] | upper if patient.name else '?' }}</div>
+    <div class="patient-details">
+      <div class="patient-name fw-700 fs-4">{{ patient.name }}</div>
+      <div class="d-flex flex-wrap gap-2 mt-1">
+        {% if patient.area_ward %}
+        <span class="badge bg-teal text-white">
+          <i class="bi bi-geo-alt-fill me-1"></i>{{ patient.area_ward }} {% if patient.pincode %}({{ patient.pincode }}){% endif %}
+        </span>
+        {% endif %}
+        {% if patient.blood_group %}
+        <span class="badge bg-red-soft text-danger">
+          <i class="bi bi-droplet-fill me-1"></i>{{ patient.blood_group }}
+        </span>
+        {% endif %}
+        {% if patient.chronic_conditions %}
+        {% set conditions = patient.chronic_conditions | fromjson if patient.chronic_conditions is string else patient.chronic_conditions %}
+        {% for c in conditions %}
+        <span class="badge bg-amber-soft text-amber">{{ c | title }}</span>
+        {% endfor %}
+        {% endif %}
+      </div>
+      <div class="text-muted small mt-2">
+        <i class="bi bi-telephone-fill text-teal me-1"></i><strong>{{ patient.phone }}</strong>
+        {% if patient.email %}
+        · <i class="bi bi-envelope-fill text-primary me-1"></i>{{ patient.email }}
+        {% endif %}
+        {% if patient.aadhaar_number %}
+        · <i class="bi bi-card-heading text-dark me-1"></i>Aadhaar: <code>{{ patient.aadhaar_number }}</code>
+        {% endif %}
+        {% if patient.patient_id %}
+        · <code>{{ patient.patient_id }}</code>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Verified Aadhaar Record Table (Name | Value) -->
+  <div class="card card-custom mb-4 shadow-sm">
+    <div class="card-header-custom py-2 px-3 d-flex align-items-center justify-content-between bg-light">
+      <span class="fw-700 small text-teal"><i class="bi bi-database-check me-1"></i>Database Record (Aadhaar Verified)</span>
+      <span class="badge bg-success-subtle text-success border border-success">Verified</span>
+    </div>
+    <div class="card-body p-0">
+      <table class="table table-sm table-bordered mb-0">
+        <thead class="table-light">
+          <tr>
+            <th scope="col" style="width: 35%;">Name (Field)</th>
+            <th scope="col">Stored Database Value</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="text-muted"><i class="bi bi-envelope me-1"></i>Email</td>
+            <td><strong>{{ patient.email or '—' }}</strong></td>
+          </tr>
+          <tr class="table-success">
+            <td class="text-success fw-600"><i class="bi bi-geo-alt-fill me-1"></i>Area</td>
+            <td><span class="badge bg-teal fs-6">{{ patient.area_ward or '—' }}</span></td>
+          </tr>
+          <tr class="table-success">
+            <td class="text-success fw-600"><i class="bi bi-telephone-fill me-1"></i>Mobile Number</td>
+            <td><strong class="fs-6">{{ patient.phone or '—' }}</strong></td>
+          </tr>
+          <tr>
+            <td class="text-muted"><i class="bi bi-person me-1"></i>Patient Name</td>
+            <td>{{ patient.name or '—' }}</td>
+          </tr>
+          {% if patient.aadhaar_number %}
+          <tr>
+            <td class="text-muted"><i class="bi bi-card-heading me-1"></i>Aadhaar UID</td>
+            <td><code>{{ patient.aadhaar_number }}</code></td>
+          </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="passbook-layout">
+
+    <!-- Left: Visit timeline -->
+    <div class="timeline-section">
+      <h2 class="section-title" data-i18n="visit_history">Visit History</h2>
+
+      {% if visits %}
+      <div class="visit-timeline">
+        {% for visit in visits %}
+        <div class="timeline-item">
+          <div class="timeline-dot {% if loop.first %}timeline-dot-active{% endif %}"></div>
+          <div class="timeline-card">
+            <!-- Date & doctor -->
+            <div class="timeline-header">
+              <div>
+                <div class="timeline-date">
+                  <i class="bi bi-calendar3 me-1"></i>
+                  {{ visit.visit_datetime.strftime('%d %b %Y, %I:%M %p') if visit.visit_datetime else '—' }}
+                </div>
+                <div class="timeline-doctor text-muted small">
+                  <i class="bi bi-person-badge me-1"></i>
+                  {{ visit.doctor_name or 'Unknown Doctor' }}
+                  {% if visit.specialization %}· {{ visit.specialization }}{% endif %}
+                </div>
+              </div>
+              <span class="status-badge status-{{ visit.status }}">{{ visit.status | replace('_',' ') | title }}</span>
+            </div>
+
+            <!-- Vitals row -->
+            <div class="vitals-row mt-2">
+              {% if visit.bp_systolic %}
+              <div class="vital-chip">
+                <i class="bi bi-activity vital-icon text-danger"></i>
+                <span class="vital-label" data-i18n="vital_bp">BP</span>
+                <span class="vital-value">{{ visit.bp_systolic }}/{{ visit.bp_diastolic }}</span>
+              </div>
+              {% endif %}
+              {% if visit.sugar %}
+              <div class="vital-chip">
+                <i class="bi bi-droplet vital-icon text-blue"></i>
+                <span class="vital-label" data-i18n="vital_sugar">Sugar</span>
+                <span class="vital-value">{{ visit.sugar }} mg/dL</span>
+              </div>
+              {% endif %}
+              {% if visit.weight %}
+              <div class="vital-chip">
+                <i class="bi bi-graph-up vital-icon text-teal"></i>
+                <span class="vital-label" data-i18n="vital_weight">Weight</span>
+                <span class="vital-value">{{ visit.weight }} kg</span>
+              </div>
+              {% endif %}
+              {% if visit.temperature %}
+              <div class="vital-chip">
+                <i class="bi bi-thermometer vital-icon text-amber"></i>
+                <span class="vital-label" data-i18n="vital_temp">Temp</span>
+                <span class="vital-value">{{ visit.temperature }}°F</span>
+              </div>
+              {% endif %}
+            </div>
+
+            <!-- Diagnosis -->
+            {% if visit.diagnosis %}
+            <div class="diagnosis-box mt-2">
+              <span class="fw-600 text-teal" data-i18n="label_diagnosis">Diagnosis:</span>
+              <span>{{ visit.diagnosis }}</span>
+            </div>
+            {% endif %}
+
+            <!-- Complaints Reported -->
+            {% if visit.complaints %}
+            <div class="mt-2 p-2 bg-light rounded border-start border-danger border-3 small">
+              <strong class="text-danger"><i class="bi bi-chat-square-dots me-1"></i>Reported Complaints / Symptoms:</strong>
+              <div class="text-dark mt-1">{{ visit.complaints }}</div>
+            </div>
+            {% endif %}
+
+            <!-- Medicines -->
+            {% if visit.medicines %}
+            <div class="medicines-row mt-2 p-2 bg-light rounded border-start border-teal border-3 small">
+              <strong class="text-teal"><i class="bi bi-capsule me-1"></i>Prescriptions (Medicines Given):</strong>
+              <div class="text-dark mt-1">{{ visit.medicines }}</div>
+            </div>
+            {% endif %}
+
+            <!-- Doctor Suggestions -->
+            {% if visit.suggestions %}
+            <div class="mt-2 p-2 bg-light rounded border-start border-warning border-3 small">
+              <strong class="text-warning-emphasis"><i class="bi bi-lightbulb me-1"></i>Doctor's Suggestions & Advice:</strong>
+              <div class="text-dark mt-1">{{ visit.suggestions }}</div>
+            </div>
+            {% endif %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+
+      {% else %}
+      <div class="empty-state py-4">
+        <i class="bi bi-journal-x empty-state-icon"></i>
+        <p class="empty-state-text" data-i18n="no_visits">No visits recorded yet.</p>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Right: Upcoming camps -->
+    <div class="upcoming-section">
+      <h2 class="section-title" data-i18n="upcoming_camps">Upcoming Camps Near You</h2>
+
+      {% if upcoming_camps %}
+      {% for camp in upcoming_camps %}
+      <div class="upcoming-camp-card">
+        <div class="upcoming-camp-date">
+          {% if camp.camp_date and camp.camp_date.strftime is defined %}
+            <span class="upcoming-day">{{ camp.camp_date.strftime('%d') }}</span>
+            <span class="upcoming-month">{{ camp.camp_date.strftime('%b') }}</span>
+            <span class="upcoming-year text-muted">{{ camp.camp_date.strftime('%Y') }}</span>
+          {% elif camp.camp_date is string and camp.camp_date|length >= 10 %}
+            <span class="upcoming-day">{{ camp.camp_date[8:10] }}</span>
+            <span class="upcoming-month">{{ camp.camp_date[5:7] }}</span>
+            <span class="upcoming-year text-muted">{{ camp.camp_date[:4] }}</span>
+          {% else %}
+            <span class="upcoming-day">—</span>
+            <span class="upcoming-month"></span>
+            <span class="upcoming-year text-muted"></span>
+          {% endif %}
+        </div>
+        <div class="upcoming-camp-info">
+          <div class="fw-600">{{ camp.area_ward }}</div>
+          <div class="text-muted small"><i class="bi bi-geo-alt me-1"></i>{{ camp.venue }}</div>
+          <div class="mt-1">
+            <span class="badge bg-teal text-white">{{ camp.day_type }}</span>
+            <span class="status-badge status-{{ camp.status }} ms-1">{{ camp.status | title }}</span>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+
+      {% else %}
+      <div class="empty-state py-4">
+        <i class="bi bi-calendar-x empty-state-icon"></i>
+        <p class="empty-state-text small" data-i18n="no_upcoming_camps">
+          No upcoming camps in your area.
+        </p>
+      </div>
+      {% endif %}
+    </div>
+
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}

@@ -1,0 +1,783 @@
+{% extends "base.html" %}
+{% block title %}Doctor Dashboard{% endblock %}
+
+{% block content %}
+<div class="page-container">
+
+  <!-- Doctor profile bar -->
+  {% if doctor %}
+  <div class="doctor-profile-bar mb-3">
+    <div class="doctor-avatar-lg">
+      {{ current_user[0] | upper }}
+    </div>
+    <div class="doctor-profile-info">
+      <div class="fw-700 fs-5">Dr. {{ current_user }}</div>
+      <div class="text-muted">
+        {% if doctor.specialization %}{{ doctor.specialization }}{% endif %}
+        {% if doctor.reg_number %}· <code>{{ doctor.reg_number }}</code>{% endif %}
+      </div>
+      {% if doctor.assigned_area %}
+      <div class="text-muted small"><i class="bi bi-geo-alt me-1"></i>{{ doctor.assigned_area }}</div>
+      {% endif %}
+    </div>
+    <div class="today-badge ms-auto">
+      <i class="bi bi-calendar-check me-1"></i>
+      Today: {{ now.strftime('%d %b %Y') }}
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- ── A. Camp Summary Stats Bar ─────────────────────────── -->
+  <div class="row g-3 mb-4" id="camp-stats-bar">
+    <div class="col-6 col-md-3">
+      <div class="card h-100 border-0 shadow-sm text-center p-3">
+        <div class="fs-2 mb-1">👥</div>
+        <div class="fw-700 fs-4 text-teal">
+          {{ camp_summary.total_seen if camp_summary else 0 }}
+        </div>
+        <div class="text-muted small">Patients Seen Today</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card h-100 border-0 shadow-sm text-center p-3">
+        <div class="fs-2 mb-1">❤️</div>
+        <div class="fw-700 fs-5 text-danger">
+          {{ camp_summary.avg_systolic if camp_summary else '—' }}/{{ camp_summary.avg_diastolic if camp_summary else '—' }}
+          <small class="fw-400">mmHg</small>
+        </div>
+        <div class="text-muted small">Avg BP</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card h-100 border-0 shadow-sm text-center p-3">
+        <div class="fs-2 mb-1">🩸</div>
+        <div class="fw-700 fs-5 text-warning">
+          {{ camp_summary.avg_sugar if camp_summary else '—' }}
+          <small class="fw-400">mg/dL</small>
+        </div>
+        <div class="text-muted small">Avg Blood Sugar</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card h-100 border-0 shadow-sm text-center p-3">
+        <div class="fs-2 mb-1">🔔</div>
+        <div class="fw-700 fs-4 text-info">
+          {{ camp_summary.followup_count if camp_summary else 0 }}
+        </div>
+        <div class="text-muted small">Follow-ups Flagged</div>
+      </div>
+    </div>
+
+    <!-- Alert badges row -->
+    {% if camp_summary %}
+    {% if camp_summary.abnormal_bp_count %}
+    <div class="col-auto">
+      <span class="badge bg-danger fs-6 px-3 py-2">
+        🔴 {{ camp_summary.abnormal_bp_count }} Patients with High BP
+      </span>
+    </div>
+    {% endif %}
+    {% if camp_summary.abnormal_sugar_count %}
+    <div class="col-auto">
+      <span class="badge bg-warning text-dark fs-6 px-3 py-2">
+        🟠 {{ camp_summary.abnormal_sugar_count }} Patients with High Sugar
+      </span>
+    </div>
+    {% endif %}
+    {% endif %}
+  </div>
+
+  <!-- Patient lookup & examination trigger -->
+  <div class="search-bar-wrapper mb-4">
+    <div class="input-group input-group-lg shadow-sm">
+      <span class="input-group-text bg-white border-end-0">
+        <i class="bi bi-search text-teal"></i>
+      </span>
+      <input type="text" class="form-control border-start-0 ps-0" id="patient-search"
+             placeholder="Search by Patient ID (e.g. MCP-KG0001) or Mobile Phone..."
+             autocomplete="off"
+             aria-label="Search patient" />
+      <button class="btn btn-teal px-4" type="button" id="search-btn" aria-label="Search">
+        <span>Lookup Patient</span>
+      </button>
+    </div>
+    <div id="search-results" class="search-dropdown shadow-sm d-none"></div>
+  </div>
+
+  <!-- ── Today's roster ────────────────────────────────────── -->
+  <div class="card card-custom mb-4">
+    <div class="card-header-custom d-flex align-items-center justify-content-between">
+      <h2 class="card-title-custom"><i class="bi bi-person-lines-fill me-2 text-teal"></i>Camp Patient Roster</h2>
+      <span class="badge bg-teal text-white">{{ today_visits | length }} Assigned</span>
+    </div>
+
+    {% if today_visits %}
+    <div class="roster-list">
+      {% for visit in today_visits %}
+      {# Determine abnormal vitals border #}
+      {% set v_border = '' %}
+      {% if visit.bp_systolic and (visit.bp_systolic > 140 or (visit.bp_diastolic and visit.bp_diastolic > 90)) %}
+        {% set v_border = 'border-start border-danger border-4' %}
+      {% elif visit.sugar and visit.sugar > 200 %}
+        {% set v_border = 'border-start border-warning border-4' %}
+      {% endif %}
+
+      {# Determine queue status #}
+      {% set qs = visit.queue_status or 'waiting' %}
+      {% if qs == 'done' %}
+        {% set qs_badge = 'bg-success' %}
+        {% set row_dim = 'opacity-75' %}
+      {% elif qs == 'in_progress' %}
+        {% set qs_badge = 'bg-primary' %}
+        {% set row_dim = '' %}
+      {% else %}
+        {% set qs_badge = 'bg-warning text-dark' %}
+        {% set row_dim = '' %}
+      {% endif %}
+
+      <div class="roster-item {{ v_border }} {{ row_dim }}" id="roster-{{ visit.visit_id }}">
+        <div class="roster-patient-info">
+          <div class="roster-avatar">{{ visit.patient_name[0] | upper }}</div>
+          <div class="roster-details">
+            <div class="fw-500 d-flex align-items-center gap-2">
+              {{ visit.patient_name }}
+              <!-- Queue status badge -->
+              <span class="badge {{ qs_badge }} queue-badge" id="qbadge-{{ visit.visit_id }}">
+                {{ qs | replace('_', ' ') | title }}
+              </span>
+              <!-- Follow-up badge -->
+              {% if visit.followup_needed %}
+              <span class="badge bg-orange text-white" style="background:#f97316;" id="fubadge-{{ visit.visit_id }}">🔔 Follow-up</span>
+              {% else %}
+              <span class="badge bg-secondary d-none" id="fubadge-{{ visit.visit_id }}">🔔 Follow-up</span>
+              {% endif %}
+            </div>
+            <div class="text-muted small">
+              <code>{{ visit.patient_id }}</code>
+              · <i class="bi bi-telephone me-1"></i>{{ visit.phone }}
+            </div>
+            {% if visit.venue %}
+            <div class="text-muted small"><i class="bi bi-geo-alt me-1"></i>{{ visit.venue }}</div>
+            {% endif %}
+            <!-- Vitals mini-display if available -->
+            {% if visit.bp_systolic %}
+            <div class="mt-1">
+              <span class="badge bg-danger-subtle text-danger border small">BP: {{ visit.bp_systolic }}/{{ visit.bp_diastolic }} mmHg</span>
+              {% if visit.sugar %}<span class="badge bg-teal-subtle text-teal border small ms-1">Sugar: {{ visit.sugar }} mg/dL</span>{% endif %}
+            </div>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="roster-actions d-flex flex-wrap gap-2 align-items-center">
+          <!-- B. Queue status quick-action buttons -->
+          <div class="btn-group btn-group-sm" role="group" aria-label="Queue status">
+            <button class="btn btn-outline-warning btn-sm queue-btn" title="Mark Waiting"
+                    onclick="setQueueStatus({{ visit.visit_id }}, 'waiting')">🟡</button>
+            <button class="btn btn-outline-primary btn-sm queue-btn" title="Mark In Progress"
+                    onclick="setQueueStatus({{ visit.visit_id }}, 'in_progress')">🔵</button>
+            <button class="btn btn-outline-success btn-sm queue-btn" title="Mark Done"
+                    onclick="setQueueStatus({{ visit.visit_id }}, 'done')">✅</button>
+          </div>
+
+          <button class="btn btn-sm btn-outline-teal"
+                  onclick="openHistoryDrawer('{{ visit.patient_id }}')"
+                  aria-label="View patient history">
+            <i class="bi bi-journal-medical me-1"></i> History
+          </button>
+
+          <!-- D. Follow-up toggle button -->
+          <button class="btn btn-sm {% if visit.followup_needed %}btn-warning{% else %}btn-outline-secondary{% endif %} followup-btn"
+                  id="fubtn-{{ visit.visit_id }}"
+                  onclick="toggleFollowup({{ visit.visit_id }})"
+                  title="Toggle follow-up flag">
+            🔔
+          </button>
+
+          <button class="btn btn-sm btn-teal"
+                  onclick="openConsultModal('{{ visit.patient_id }}', '{{ visit.patient_name }}', {{ visit.visit_id }})">
+            <i class="bi bi-pencil-square me-1"></i> Examine / Prescribe
+          </button>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+
+    {% else %}
+    <div class="empty-state py-5 text-center">
+      <i class="bi bi-people-fill text-muted fs-1 mb-2"></i>
+      <p class="empty-state-text text-muted">
+        Use the search bar above to look up any registered patient by Patient ID or Phone to view their history and enter current camp clinical observations.
+      </p>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- ── E. Camp Notes Card ───────────────────────────────── -->
+  <div class="card card-custom mb-4">
+    <div class="card-header-custom d-flex align-items-center justify-content-between">
+      <h2 class="card-title-custom"><i class="bi bi-journal-text me-2 text-teal"></i>Daily Camp Notes</h2>
+      <span class="text-success small d-none" id="notes-saved-indicator">Saved ✓</span>
+    </div>
+    <div class="p-3">
+      <textarea class="form-control" id="camp-notes-area" rows="4"
+                placeholder="Write your daily observations, reminders, or general notes for this camp..."></textarea>
+      <small class="text-muted">Notes auto-save as you type.</small>
+    </div>
+  </div>
+
+</div>
+
+<!-- ── HISTORY DRAWER ───────────────────────────────────────── -->
+<div class="drawer-overlay" id="drawer-overlay" onclick="closeDrawer()"></div>
+<div class="drawer" id="history-drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+  <div class="drawer-header d-flex justify-content-between align-items-center">
+    <h3 class="drawer-title" id="drawer-title"><i class="bi bi-journal-medical text-teal me-2"></i>Patient History</h3>
+    <button class="btn btn-icon" onclick="closeDrawer()" aria-label="Close history drawer">
+      <i class="bi bi-x-lg"></i>
+    </button>
+  </div>
+
+  <div class="drawer-body" id="drawer-body">
+    <!-- Loading skeleton -->
+    <div id="drawer-skeleton">
+      <div class="skeleton skeleton-line mb-2"></div>
+      <div class="skeleton skeleton-line mb-2" style="width:70%"></div>
+      <div class="skeleton skeleton-line mb-2" style="width:85%"></div>
+      <div class="skeleton skeleton-block mb-4" style="height:200px"></div>
+    </div>
+
+    <!-- Patient info (filled by JS) -->
+    <div id="drawer-patient-info" class="d-none"></div>
+
+    <!-- Action Bar to record consultation directly from drawer -->
+    <div id="drawer-action-bar" class="d-none mb-3">
+      <button class="btn btn-teal w-100" id="drawer-examine-btn">
+        <i class="bi bi-clipboard2-pulse-fill me-1"></i> Add Entry for Current Camp
+      </button>
+    </div>
+
+    <!-- Vitals chart -->
+    <div id="vitals-chart-wrapper" class="mt-4 d-none">
+      <h4 class="section-title">Vitals Trend</h4>
+      <div class="chart-wrapper" style="height:200px">
+        <canvas id="vitalsChart"></canvas>
+      </div>
+    </div>
+
+    <!-- Visit history (filled by JS) -->
+    <div id="drawer-visits" class="mt-4"></div>
+  </div>
+</div>
+
+<!-- ── NEW CONSULTATION MODAL ──────────────────────────────── -->
+<div class="modal fade" id="consultModal" tabindex="-1" aria-labelledby="consultModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content" style="max-height: 90vh; display: flex; flex-direction: column;">
+      <form method="POST" action="{{ url_for('doctor_save_consultation') }}" style="display: flex; flex-direction: column; height: 100%; overflow: hidden;">
+        <input type="hidden" name="patient_id" id="modal-patient-id" />
+        <input type="hidden" name="visit_id" id="modal-visit-id" />
+
+        <div class="modal-header bg-light flex-shrink-0">
+          <div>
+            <h5 class="modal-title fw-700" id="consultModalLabel">
+              <i class="bi bi-heart-pulse text-danger me-2"></i>Camp Clinical Examination
+            </h5>
+            <small class="text-muted" id="modal-patient-display">Patient: —</small>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+
+        <div class="modal-body p-4" style="overflow-y: auto; flex: 1 1 auto; max-height: calc(90vh - 140px);">
+          <!-- 1. Health Parameters -->
+          <h6 class="fw-700 text-teal mb-3"><i class="bi bi-speedometer2 me-1"></i> 1. Measured Health Parameters</h6>
+          <div class="row g-3 mb-4">
+            <div class="col-md-3 col-6">
+              <label class="form-label small fw-600">Systolic BP (mmHg)</label>
+              <input type="number" class="form-control" name="bp_systolic" placeholder="e.g. 120" />
+            </div>
+            <div class="col-md-3 col-6">
+              <label class="form-label small fw-600">Diastolic BP (mmHg)</label>
+              <input type="number" class="form-control" name="bp_diastolic" placeholder="e.g. 80" />
+            </div>
+            <div class="col-md-3 col-6">
+              <label class="form-label small fw-600">Blood Sugar (mg/dL)</label>
+              <input type="number" step="0.1" class="form-control" name="sugar" placeholder="e.g. 110" />
+            </div>
+            <div class="col-md-3 col-6">
+              <label class="form-label small fw-600">Weight (kg)</label>
+              <input type="number" step="0.1" class="form-control" name="weight" placeholder="e.g. 68.5" />
+            </div>
+            <div class="col-md-3 col-6">
+              <label class="form-label small fw-600">Temperature (°F)</label>
+              <input type="number" step="0.1" class="form-control" name="temperature" placeholder="e.g. 98.6" />
+            </div>
+          </div>
+
+          <!-- 2. Patient Reported Complaints -->
+          <h6 class="fw-700 text-teal mb-2"><i class="bi bi-chat-square-dots me-1"></i> 2. Patient's Reported Complaints / Symptoms</h6>
+          <div class="mb-4">
+            <textarea class="form-control" name="complaints" rows="2" placeholder="e.g., Headache for 3 days, joint pain in knees, fatigue..."></textarea>
+          </div>
+
+          <!-- 3. Diagnosis -->
+          <h6 class="fw-700 text-teal mb-2"><i class="bi bi-search me-1"></i> 3. Clinical Diagnosis</h6>
+          <div class="mb-4">
+            <input type="text" class="form-control" name="diagnosis" placeholder="e.g., Mild Essential Hypertension, General Malaise" />
+          </div>
+
+          <!-- 4. Prescriptions (Medicines Given) -->
+          <h6 class="fw-700 text-teal mb-2"><i class="bi bi-capsule me-1"></i> 4. Prescribed Medicines (Dispensed at Camp)</h6>
+          <div class="mb-2">
+            <!-- F. Quick Prescription Templates -->
+            {% if templates %}
+            <div class="mb-2">
+              <small class="text-muted fw-600">Quick Templates:</small>
+              <div class="d-flex flex-wrap gap-1 mt-1" id="template-chips">
+                {% for tpl in templates %}
+                <span class="badge bg-teal-subtle text-teal border px-2 py-1"
+                      style="cursor:pointer;"
+                      onclick="applyTemplate({{ tpl.tpl_id }}, {{ tpl.medicines | tojson }})">
+                  {{ tpl.name }}
+                </span>
+                {% endfor %}
+              </div>
+            </div>
+            {% endif %}
+
+            <textarea class="form-control" name="medicines" id="modal-medicines" rows="2"
+                      placeholder="e.g., Paracetamol 500mg (1-0-1 for 3 days), Vitamin B Complex (0-1-0 for 10 days)"></textarea>
+            <div class="d-flex justify-content-between align-items-center mt-1">
+              <small class="text-muted">Enter dispensed medicines, quantities, and dosage instructions.</small>
+              <button type="button" class="btn btn-sm btn-outline-teal" onclick="toggleSaveTemplateForm()">
+                💾 Save as Template
+              </button>
+            </div>
+
+            <!-- Save template mini-form -->
+            <div id="save-template-form" class="d-none mt-2 p-2 border rounded bg-light">
+              <div class="input-group input-group-sm">
+                <input type="text" class="form-control" id="tpl-name-input" placeholder="Template name (e.g. Hypertension Combo)">
+                <button class="btn btn-teal btn-sm" type="button" onclick="saveTemplate()">Save</button>
+                <button class="btn btn-outline-secondary btn-sm" type="button" onclick="toggleSaveTemplateForm()">✕</button>
+              </div>
+              <small class="text-muted">Will save current medicines text as a reusable template.</small>
+            </div>
+
+            <!-- F. Stock Availability -->
+            {% if stock %}
+            <div class="mt-2">
+              <a class="small text-muted" data-bs-toggle="collapse" href="#stock-collapse" role="button">
+                📦 Available Stock (click to show)
+              </a>
+              <div class="collapse mt-1" id="stock-collapse">
+                <div class="border rounded p-2 bg-light" style="max-height:160px;overflow-y:auto;">
+                  {% for s in stock %}
+                  <div class="d-flex justify-content-between align-items-center py-1 border-bottom small stock-item"
+                       style="cursor:pointer;"
+                       onclick="appendMedicine('{{ s.med_name }}')">
+                    <span>{{ s.med_name }}</span>
+                    <span class="text-muted">{{ s.qty }} {{ s.unit }}</span>
+                  </div>
+                  {% endfor %}
+                </div>
+                <small class="text-muted">Click an item to append to medicines.</small>
+              </div>
+            </div>
+            {% endif %}
+          </div>
+
+          <!-- 5. Doctor's Additional Suggestions -->
+          <h6 class="fw-700 text-teal mb-2 mt-3"><i class="bi bi-lightbulb me-1"></i> 5. Additional Doctor Suggestions / Advice</h6>
+          <div class="mb-4">
+            <textarea class="form-control" name="suggestions" rows="2"
+                      placeholder="e.g., Drink 3 liters of water daily, reduce salt intake, follow up at next monthly camp."></textarea>
+          </div>
+
+          <!-- F. Referral Notes -->
+          <h6 class="fw-700 text-teal mb-2"><i class="bi bi-arrow-up-right-square me-1"></i> 6. Referral Notes</h6>
+          <div class="mb-4">
+            <textarea class="form-control" name="referral_notes" rows="2"
+                      placeholder="e.g., Refer to cardiologist at GH — elevated BP > 180"></textarea>
+          </div>
+
+          <!-- F. Follow-up Needed -->
+          <div class="mb-2">
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" name="followup_needed" value="1" id="modal-followup-chk">
+              <label class="form-check-label fw-600 text-warning" for="modal-followup-chk">
+                🔔 Flag for Follow-up at Next Camp
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer bg-light flex-shrink-0">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-teal px-4 fw-700">
+            <i class="bi bi-check2-circle me-1"></i> Save Camp Record
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let vitalsChart = null;
+
+// ── Patient search ──────────────────────────────────────────
+const searchInput = document.getElementById('patient-search');
+const searchResults = document.getElementById('search-results');
+let searchTimeout;
+
+if (searchInput) {
+  searchInput.addEventListener('input', () => {
+    clearTimeout(searchTimeout);
+    const q = searchInput.value.trim();
+    if (q.length < 2) { searchResults.classList.add('d-none'); return; }
+    searchTimeout = setTimeout(() => searchPatient(q), 300);
+  });
+}
+
+async function searchPatient(q) {
+  try {
+    const res = await fetch(`/doctor/search?q=${encodeURIComponent(q)}`);
+    const data = await res.json();
+    renderSearchResults(data);
+  } catch(e) {
+    console.error(e);
+  }
+}
+
+function renderSearchResults(patients) {
+  if (!patients.length) {
+    searchResults.innerHTML = '<div class="search-result-empty p-3 text-muted">No patients found.</div>';
+  } else {
+    searchResults.innerHTML = patients.map(p => `
+      <div class="search-result-item d-flex justify-content-between align-items-center p-2 border-bottom" style="cursor:pointer;" onclick="openHistoryDrawer('${p.patient_id}')">
+        <div>
+          <span class="fw-600">${p.name}</span>
+          <code class="text-muted ms-2">${p.patient_id}</code>
+          <span class="text-muted ms-2"><i class="bi bi-phone"></i> ${p.phone}</span>
+        </div>
+        <button class="btn btn-sm btn-teal" onclick="event.stopPropagation(); openConsultModal('${p.patient_id}', '${p.name}');">
+          Examine
+        </button>
+      </div>
+    `).join('');
+  }
+  searchResults.classList.remove('d-none');
+}
+
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('#patient-search') && !e.target.closest('#search-results')) {
+    searchResults.classList.add('d-none');
+  }
+});
+
+// ── B. Queue Status ─────────────────────────────────────────
+async function setQueueStatus(visitId, status) {
+  try {
+    const res = await fetch('/doctor/queue-status', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({visit_id: visitId, status: status})
+    });
+    const data = await res.json();
+    if (data.ok) {
+      const badge = document.getElementById(`qbadge-${visitId}`);
+      const row = document.getElementById(`roster-${visitId}`);
+      if (badge) {
+        badge.className = 'badge queue-badge ' + (
+          status === 'done'        ? 'bg-success' :
+          status === 'in_progress' ? 'bg-primary' :
+                                     'bg-warning text-dark'
+        );
+        badge.textContent = status.replace('_', ' ').replace(/\b\w/g, c => c.toUpperCase());
+      }
+      if (row) {
+        row.classList.toggle('opacity-75', status === 'done');
+      }
+    }
+  } catch(e) {
+    console.error('Queue status update failed', e);
+  }
+}
+
+// ── D. Follow-up Toggle ─────────────────────────────────────
+async function toggleFollowup(visitId) {
+  try {
+    const res = await fetch('/doctor/toggle-followup', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({visit_id: visitId})
+    });
+    const data = await res.json();
+    if (data.ok) {
+      const btn = document.getElementById(`fubtn-${visitId}`);
+      const badge = document.getElementById(`fubadge-${visitId}`);
+      const isOn = data.followup_needed === 1;
+      if (btn) {
+        btn.className = `btn btn-sm followup-btn ${isOn ? 'btn-warning' : 'btn-outline-secondary'}`;
+      }
+      if (badge) {
+        badge.classList.toggle('d-none', !isOn);
+      }
+    }
+  } catch(e) {
+    console.error('Follow-up toggle failed', e);
+  }
+}
+
+// ── History drawer ──────────────────────────────────────────
+async function openHistoryDrawer(patientId) {
+  const overlay = document.getElementById('drawer-overlay');
+  const drawer = document.getElementById('history-drawer');
+  const skeleton = document.getElementById('drawer-skeleton');
+  const patientInfo = document.getElementById('drawer-patient-info');
+  const visitsDiv = document.getElementById('drawer-visits');
+  const vitalsWrapper = document.getElementById('vitals-chart-wrapper');
+  const actionBar = document.getElementById('drawer-action-bar');
+  const examineBtn = document.getElementById('drawer-examine-btn');
+
+  // Reset
+  skeleton.classList.remove('d-none');
+  patientInfo.classList.add('d-none');
+  vitalsWrapper.classList.add('d-none');
+  actionBar.classList.add('d-none');
+  visitsDiv.innerHTML = '';
+  searchResults.classList.add('d-none');
+
+  overlay.classList.add('active');
+  drawer.classList.add('open');
+  document.body.style.overflow = 'hidden';
+
+  try {
+    const res = await fetch(`/doctor/patient/${patientId}`);
+    const data = await res.json();
+    skeleton.classList.add('d-none');
+
+    // Patient info
+    if (data.patient) {
+      const p = data.patient;
+      patientInfo.innerHTML = `
+        <div class="drawer-patient-card mb-3 p-3 bg-light rounded border">
+          <div class="d-flex align-items-center">
+            <div class="roster-avatar roster-avatar-lg me-3">${p.name ? p.name[0].toUpperCase() : '?'}</div>
+            <div>
+              <div class="fw-700 fs-5">${p.name || '—'}</div>
+              <div class="text-muted">ID: <code>${p.patient_id || ''}</code> · Tel: ${p.phone || ''}</div>
+              ${p.blood_group ? `<span class="badge bg-danger mt-1">${p.blood_group}</span>` : ''}
+              ${p.area_ward ? `<span class="badge bg-teal ms-1 mt-1">${p.area_ward}</span>` : ''}
+            </div>
+          </div>
+        </div>
+      `;
+      patientInfo.classList.remove('d-none');
+
+      // Hook examine button
+      examineBtn.onclick = () => {
+        closeDrawer();
+        openConsultModal(p.patient_id, p.name);
+      };
+      actionBar.classList.remove('d-none');
+    }
+
+    // Vitals chart
+    if (data.vitals && data.vitals.length > 1) {
+      vitalsWrapper.classList.remove('d-none');
+      const labels   = data.vitals.map(v => new Date(v.visit_datetime).toLocaleDateString('en-IN', {day:'2-digit', month:'short'}));
+      const systolic = data.vitals.map(v => v.bp_systolic);
+      const diastolic= data.vitals.map(v => v.bp_diastolic);
+      const sugar    = data.vitals.map(v => v.sugar);
+
+      if (vitalsChart) vitalsChart.destroy();
+      vitalsChart = new Chart(document.getElementById('vitalsChart'), {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            { label: 'Systolic',  data: systolic,  borderColor: '#ef4444', tension: 0.3, pointRadius: 4 },
+            { label: 'Diastolic', data: diastolic, borderColor: '#f97316', tension: 0.3, pointRadius: 4 },
+            { label: 'Sugar',     data: sugar,     borderColor: '#0F766E', tension: 0.3, pointRadius: 4, yAxisID: 'y2' },
+          ]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom' } },
+          scales: {
+            y:  { beginAtZero: false },
+            y2: { position: 'right', grid: { drawOnChartArea: false } }
+          }
+        }
+      });
+    }
+
+    // ── G. Visits with enhanced fields ───────────────────────
+    if (data.visits && data.visits.length) {
+      const statusClass = s => s === 'done' ? 'bg-success' : s === 'in_progress' ? 'bg-primary' : 'bg-warning text-dark';
+      visitsDiv.innerHTML = `
+        <h4 class="section-title mb-3">Past Camp Records (${data.visits.length})</h4>
+        ${data.visits.map(v => `
+          <div class="card p-3 mb-3 border shadow-sm">
+            <div class="d-flex justify-content-between text-muted small mb-2 border-bottom pb-1">
+              <span><i class="bi bi-calendar3 me-1"></i>${v.visit_datetime ? new Date(v.visit_datetime).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}) : '—'}</span>
+              <div class="d-flex gap-2 align-items-center">
+                ${v.queue_status ? `<span class="badge ${statusClass(v.queue_status)} small">${v.queue_status.replace('_',' ')}</span>` : ''}
+                ${v.followup_needed ? `<span class="badge" style="background:#f97316;color:white;">🔔 Follow-up Required</span>` : ''}
+                <span><i class="bi bi-person-badge me-1"></i>${v.doctor_name || 'Medical Officer'}</span>
+              </div>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2 mb-2">
+              ${v.bp_systolic ? `<span class="badge bg-danger-subtle text-danger border">BP: ${v.bp_systolic}/${v.bp_diastolic} mmHg</span>` : ''}
+              ${v.sugar       ? `<span class="badge bg-teal-subtle text-teal border">Sugar: ${v.sugar} mg/dL</span>` : ''}
+              ${v.weight      ? `<span class="badge bg-secondary-subtle text-dark border">Weight: ${v.weight} kg</span>` : ''}
+              ${v.temperature ? `<span class="badge bg-warning-subtle text-dark border">Temp: ${v.temperature} °F</span>` : ''}
+            </div>
+
+            ${v.complaints     ? `<div class="small mb-1"><strong><i class="bi bi-chat-square-dots text-danger me-1"></i>Complaints:</strong> ${v.complaints}</div>` : ''}
+            ${v.diagnosis      ? `<div class="small mb-1"><strong><i class="bi bi-search text-primary me-1"></i>Diagnosis:</strong> ${v.diagnosis}</div>` : ''}
+            ${v.medicines      ? `<div class="small mb-1"><strong><i class="bi bi-capsule text-success me-1"></i>Prescriptions:</strong> ${v.medicines}</div>` : ''}
+            ${v.suggestions    ? `<div class="small mb-1"><strong><i class="bi bi-lightbulb text-warning me-1"></i>Suggestions:</strong> ${v.suggestions}</div>` : ''}
+            ${v.referral_notes ? `<div class="small mb-1 text-primary"><strong>📋 Referral:</strong> ${v.referral_notes}</div>` : ''}
+
+            <div class="mt-2">
+              <a href="javascript:void(0)" onclick="window.open('/doctor/print-summary/${v.visit_id}', '_blank')" class="btn btn-sm btn-outline-secondary">
+                🖨️ Print Summary
+              </a>
+            </div>
+          </div>
+        `).join('')}
+      `;
+    } else {
+      visitsDiv.innerHTML = '<p class="text-muted text-center py-3">No past camp records for this patient.</p>';
+    }
+
+  } catch(e) {
+    skeleton.classList.add('d-none');
+    visitsDiv.innerHTML = '<div class="alert alert-danger">Error loading history.</div>';
+  }
+}
+
+function openConsultModal(patientId, patientName, visitId) {
+  closeDrawer();
+  document.getElementById('modal-patient-id').value = patientId;
+  if (visitId) document.getElementById('modal-visit-id').value = visitId;
+  document.getElementById('modal-patient-display').innerHTML =
+    `Examining: <strong>${patientName}</strong> (<code>${patientId}</code>)`;
+  const modalEl = document.getElementById('consultModal');
+  const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+  modal.show();
+}
+
+function closeDrawer() {
+  document.getElementById('drawer-overlay').classList.remove('active');
+  document.getElementById('history-drawer').classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeDrawer();
+});
+
+// ── F. Quick Prescription Templates ────────────────────────
+function applyTemplate(tplId, medicines) {
+  const textarea = document.getElementById('modal-medicines');
+  if (textarea) textarea.value = medicines;
+}
+
+function toggleSaveTemplateForm() {
+  const form = document.getElementById('save-template-form');
+  form.classList.toggle('d-none');
+}
+
+async function saveTemplate() {
+  const name = document.getElementById('tpl-name-input').value.trim();
+  const medicines = document.getElementById('modal-medicines').value.trim();
+  if (!name || !medicines) {
+    alert('Please enter a template name and medicines text.');
+    return;
+  }
+  try {
+    const res = await fetch('/doctor/templates/save', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({name, medicines})
+    });
+    const data = await res.json();
+    if (data.ok) {
+      toggleSaveTemplateForm();
+      document.getElementById('tpl-name-input').value = '';
+      // Optionally add chip to UI
+      const chips = document.getElementById('template-chips');
+      if (chips) {
+        const span = document.createElement('span');
+        span.className = 'badge bg-teal-subtle text-teal border px-2 py-1';
+        span.style.cursor = 'pointer';
+        span.textContent = name;
+        span.onclick = () => applyTemplate(data.tpl_id, medicines);
+        chips.appendChild(span);
+      }
+    }
+  } catch(e) {
+    console.error('Template save failed', e);
+  }
+}
+
+// ── F. Stock Availability — append medicine ─────────────────
+function appendMedicine(medName) {
+  const textarea = document.getElementById('modal-medicines');
+  if (!textarea) return;
+  const current = textarea.value.trim();
+  textarea.value = current ? current + ', ' + medName : medName;
+  textarea.focus();
+}
+
+// ── E. Camp Notes auto-save ─────────────────────────────────
+const campNotesArea = document.getElementById('camp-notes-area');
+const notesSavedIndicator = document.getElementById('notes-saved-indicator');
+let notesSaveTimeout;
+
+async function loadCampNotes() {
+  try {
+    const res = await fetch('/doctor/camp-notes');
+    const data = await res.json();
+    if (campNotesArea && data.notes !== undefined) {
+      campNotesArea.value = data.notes;
+    }
+  } catch(e) {
+    console.error('Failed to load camp notes', e);
+  }
+}
+
+async function saveCampNotes() {
+  const notes = campNotesArea ? campNotesArea.value : '';
+  try {
+    const res = await fetch('/doctor/camp-notes', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({notes})
+    });
+    const data = await res.json();
+    if (data.ok && notesSavedIndicator) {
+      notesSavedIndicator.classList.remove('d-none');
+      setTimeout(() => notesSavedIndicator.classList.add('d-none'), 2500);
+    }
+  } catch(e) {
+    console.error('Camp notes save failed', e);
+  }
+}
+
+if (campNotesArea) {
+  campNotesArea.addEventListener('input', () => {
+    clearTimeout(notesSaveTimeout);
+    notesSaveTimeout = setTimeout(saveCampNotes, 1500);
+  });
+  loadCampNotes();
+}
+</script>
+{% endblock %}

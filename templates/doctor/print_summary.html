@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Print Summary — {{ patient.name if patient else 'Patient' }}</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" />
+  <style>
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      background: #f8f9fa;
+    }
+    .print-container {
+      max-width: 760px;
+      margin: 32px auto;
+      background: #fff;
+      border: 1px solid #dee2e6;
+      border-radius: 8px;
+      padding: 40px;
+    }
+    .record-title {
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: #0f766e;
+      letter-spacing: 0.5px;
+    }
+    .divider {
+      border-top: 2px solid #0f766e;
+      margin: 12px 0;
+    }
+    .section-label {
+      font-weight: 700;
+      text-transform: uppercase;
+      font-size: 0.75rem;
+      letter-spacing: 1px;
+      color: #6c757d;
+      margin-bottom: 4px;
+    }
+    .section-value {
+      font-size: 0.95rem;
+      color: #212529;
+      white-space: pre-wrap;
+    }
+    .vital-pill {
+      display: inline-block;
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      border-radius: 20px;
+      padding: 4px 14px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      margin-right: 6px;
+      margin-bottom: 6px;
+    }
+    .followup-yes { color: #f97316; font-weight: 700; }
+    .followup-no  { color: #6c757d; }
+    .doctor-footer {
+      border-top: 2px solid #0f766e;
+      padding-top: 14px;
+      color: #374151;
+      font-size: 0.9rem;
+    }
+    @media print {
+      body { background: #fff; }
+      .print-container { border: none; padding: 0; margin: 0; max-width: 100%; }
+      .no-print { display: none !important; }
+      .divider { border-top: 1px solid #000; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="print-container">
+
+  <!-- Header / Title -->
+  <div class="text-center mb-3">
+    <div class="record-title">🏥 Medical Camp Health Record</div>
+    <div class="text-muted small">Issued by Camp Medical Unit</div>
+  </div>
+  <div class="divider"></div>
+
+  <!-- Patient Details -->
+  <div class="row g-3 mb-3">
+    <div class="col-md-6">
+      <div class="section-label">Patient Name</div>
+      <div class="section-value fw-600">{{ patient.name if patient else '—' }}</div>
+    </div>
+    <div class="col-md-3">
+      <div class="section-label">Patient ID</div>
+      <div class="section-value"><code>{{ patient.patient_id if patient else '—' }}</code></div>
+    </div>
+    <div class="col-md-3">
+      <div class="section-label">Visit Date</div>
+      <div class="section-value">
+        {% if visit and visit.visit_datetime %}
+          {{ visit.visit_datetime[:10] }}
+        {% else %}—{% endif %}
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="section-label">Phone</div>
+      <div class="section-value">{{ patient.phone if patient else '—' }}</div>
+    </div>
+    <div class="col-md-4">
+      <div class="section-label">Area / Ward</div>
+      <div class="section-value">{{ patient.area_ward if patient else '—' }}</div>
+    </div>
+    <div class="col-md-4">
+      <div class="section-label">Blood Group</div>
+      <div class="section-value">{{ patient.blood_group if patient else '—' }}</div>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <!-- Vitals -->
+  <div class="mb-3">
+    <div class="section-label mb-2">Vitals</div>
+    <div>
+      {% if visit %}
+        {% if visit.bp_systolic %}
+          <span class="vital-pill">❤️ BP: {{ visit.bp_systolic }}/{{ visit.bp_diastolic }} mmHg</span>
+        {% endif %}
+        {% if visit.sugar %}
+          <span class="vital-pill">🩸 Sugar: {{ visit.sugar }} mg/dL</span>
+        {% endif %}
+        {% if visit.weight %}
+          <span class="vital-pill">⚖️ Weight: {{ visit.weight }} kg</span>
+        {% endif %}
+        {% if visit.temperature %}
+          <span class="vital-pill">🌡️ Temp: {{ visit.temperature }} °F</span>
+        {% endif %}
+        {% if not visit.bp_systolic and not visit.sugar and not visit.weight and not visit.temperature %}
+          <span class="text-muted">No vitals recorded.</span>
+        {% endif %}
+      {% else %}
+        <span class="text-muted">No vitals recorded.</span>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <!-- Clinical Details -->
+  <div class="row g-3 mb-3">
+    <div class="col-12">
+      <div class="section-label">Complaints / Symptoms</div>
+      <div class="section-value">{{ visit.complaints if visit and visit.complaints else '—' }}</div>
+    </div>
+    <div class="col-12">
+      <div class="section-label">Clinical Diagnosis</div>
+      <div class="section-value">{{ visit.diagnosis if visit and visit.diagnosis else '—' }}</div>
+    </div>
+    <div class="col-12">
+      <div class="section-label">Prescribed Medicines</div>
+      <div class="section-value">{{ visit.medicines if visit and visit.medicines else '—' }}</div>
+    </div>
+    <div class="col-12">
+      <div class="section-label">Doctor Suggestions / Advice</div>
+      <div class="section-value">{{ visit.suggestions if visit and visit.suggestions else '—' }}</div>
+    </div>
+    {% if visit and visit.referral_notes %}
+    <div class="col-12">
+      <div class="section-label">Referral Notes</div>
+      <div class="section-value text-primary">{{ visit.referral_notes }}</div>
+    </div>
+    {% endif %}
+    <div class="col-12">
+      <div class="section-label">Follow-up Needed</div>
+      <div class="section-value">
+        {% if visit and visit.followup_needed %}
+          <span class="followup-yes">🔔 Yes — Patient should attend next camp for follow-up.</span>
+        {% else %}
+          <span class="followup-no">No</span>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <!-- Doctor Info -->
+  <div class="doctor-footer">
+    <div class="fw-700 fs-6">
+      Doctor:
+      {% if doctor %}
+        Dr. {{ doctor.name }}
+        {% if doctor.specialization %} · {{ doctor.specialization }}{% endif %}
+        {% if doctor.reg_number %} · Reg: <code>{{ doctor.reg_number }}</code>{% endif %}
+      {% else %}
+        Medical Officer
+      {% endif %}
+    </div>
+    <div class="text-muted small mt-1">
+      This record was generated from the Medical Camp Management System.
+      {% if visit and visit.visit_datetime %}
+        Generated on {{ visit.visit_datetime[:10] }}.
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Action Buttons (hidden on print) -->
+  <div class="d-flex gap-3 justify-content-center mt-4 no-print">
+    <button class="btn btn-primary px-4" onclick="window.print()">
+      🖨️ Print
+    </button>
+    <button class="btn btn-outline-secondary px-4" onclick="window.close()">
+      ✕ Close
+    </button>
+  </div>
+
+</div>
+
+</body>
+</html>

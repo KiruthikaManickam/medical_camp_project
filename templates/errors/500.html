@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Server Error{% endblock %}
+{% block content %}
+<div class="error-page text-center py-5">
+  <div class="error-code">500</div>
+  <h1 class="error-title" data-i18n="error_500_title">Something Went Wrong</h1>
+  <p class="error-message text-muted" data-i18n="error_500_body">Our server encountered an error. Please try again.</p>
+  <a href="{{ url_for('dashboard') }}" class="btn btn-teal btn-lg mt-3">Go Home</a>
+</div>
+{% endblock %}

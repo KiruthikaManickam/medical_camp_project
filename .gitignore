@@ -1,0 +1,30 @@
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Python caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+
+# Environment & secrets
+.env
+
+# Local databases & archives
+*.db
+*.sqlite
+*.sqlite3
+*.zip
+
+# User-uploaded Aadhaar files (keep demo samples only)
+static/uploads/aadhaar/*
+!static/uploads/aadhaar/aadhaar_sample_*.png
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

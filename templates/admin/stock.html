@@ -1,0 +1,217 @@
+{% extends "base.html" %}
+{% block title %}Medicine Stock{% endblock %}
+
+{% block content %}
+<div class="page-container">
+
+  <div class="page-header">
+    <div>
+      <h1 class="page-title" data-i18n="stock_title">Medicine Stock</h1>
+      <p class="page-subtitle text-muted" data-i18n="stock_sub">Manage camp medicine inventory</p>
+    </div>
+    <button class="btn btn-teal btn-lg" data-bs-toggle="modal" data-bs-target="#addMedicineModal">
+      <i class="bi bi-plus-circle-fill me-2"></i>
+      <span data-i18n="btn_add_medicine">Add Medicine</span>
+    </button>
+  </div>
+
+  <!-- Filter bar (desktop) -->
+  <div class="filter-bar mb-4 d-none d-md-flex">
+    <input type="text" class="form-control" id="stock-filter"
+           placeholder="Filter medicines..."
+           aria-label="Filter medicines"
+           data-i18n-placeholder="filter_medicines" />
+    <select class="form-select ms-2" id="status-filter" style="max-width:150px">
+      <option value="" data-i18n="filter_all">All Status</option>
+      <option value="ok" data-i18n="filter_ok">OK</option>
+      <option value="low" data-i18n="filter_low">Low Stock</option>
+      <option value="expired" data-i18n="filter_expired">Expired</option>
+    </select>
+  </div>
+
+  {% if medicines %}
+
+  <!-- ── Mobile: Card list ────────────────────────────────── -->
+  <div class="d-md-none stock-card-list">
+    {% for med in medicines %}
+    {% set is_expired = med.is_expired %}
+    {% set is_low = med.is_low %}
+    <div class="stock-card {% if is_expired %}stock-card-expired{% elif is_low %}stock-card-low{% else %}stock-card-ok{% endif %}"
+         data-name="{{ med.med_name | lower }}"
+         data-status="{% if is_expired %}expired{% elif is_low %}low{% else %}ok{% endif %}">
+      <div class="d-flex align-items-start justify-content-between">
+        <div>
+          <div class="stock-name fw-600">{{ med.med_name }}</div>
+          <div class="text-muted small">{{ med.category or '—' }} · {{ med.unit }}</div>
+        </div>
+        <span class="status-badge {% if is_expired %}status-expired{% elif is_low %}status-low{% else %}status-ok{% endif %}">
+          {% if is_expired %}<i class="bi bi-x-circle-fill me-1"></i>Expired
+          {% elif is_low %}<i class="bi bi-exclamation-triangle-fill me-1"></i>Low
+          {% else %}<i class="bi bi-check-circle-fill me-1"></i>OK
+          {% endif %}
+        </span>
+      </div>
+      <div class="stock-meta mt-2 d-flex gap-3">
+        <div class="stock-qty-display {% if is_low %}text-warning{% endif %}">
+          <span class="stock-qty-num fw-700">{{ med.total_qty }}</span>
+          <span class="text-muted small"> {{ med.unit }}s</span>
+        </div>
+        {% if med.nearest_expiry %}
+        <div class="text-muted small">
+          <i class="bi bi-clock-history me-1 {% if is_expired %}text-danger{% endif %}"></i>
+          Exp: {{ med.nearest_expiry.strftime('%d %b %Y') }}
+        </div>
+        {% endif %}
+        <div class="text-muted small">
+          Min: {{ med.low_stock_threshold }}
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- ── Desktop: Table ──────────────────────────────────── -->
+  <div class="card card-custom d-none d-md-block">
+    <div class="table-responsive">
+      <table class="table table-hover stock-table mb-0" id="stock-table">
+        <thead class="table-light">
+          <tr>
+            <th scope="col" data-i18n="col_medicine">Medicine</th>
+            <th scope="col" data-i18n="col_category">Category</th>
+            <th scope="col" data-i18n="col_qty">Qty Available</th>
+            <th scope="col" data-i18n="col_min_stock">Min Stock</th>
+            <th scope="col" data-i18n="col_expiry">Nearest Expiry</th>
+            <th scope="col" data-i18n="col_status">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for med in medicines %}
+          {% set is_expired = med.is_expired %}
+          {% set is_low = med.is_low %}
+          <tr data-name="{{ med.med_name | lower }}"
+              data-status="{% if is_expired %}expired{% elif is_low %}low{% else %}ok{% endif %}">
+            <td>
+              <div class="fw-500">{{ med.med_name }}</div>
+              <div class="text-muted small">{{ med.unit }}</div>
+            </td>
+            <td>{{ med.category or '—' }}</td>
+            <td class="{% if is_low %}text-warning fw-600{% endif %}">{{ med.total_qty }}</td>
+            <td>{{ med.low_stock_threshold }}</td>
+            <td class="{% if is_expired %}text-danger{% endif %}">
+              {{ med.nearest_expiry.strftime('%d %b %Y') if med.nearest_expiry else '—' }}
+            </td>
+            <td>
+              <span class="status-badge {% if is_expired %}status-expired{% elif is_low %}status-low{% else %}status-ok{% endif %}">
+                {% if is_expired %}Expired{% elif is_low %}Low Stock{% else %}OK{% endif %}
+              </span>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {% else %}
+  <div class="empty-state py-5">
+    <i class="bi bi-capsule empty-state-icon"></i>
+    <p class="empty-state-text" data-i18n="no_stock">No medicines in inventory.</p>
+    <button class="btn btn-teal" data-bs-toggle="modal" data-bs-target="#addMedicineModal" data-i18n="btn_add_medicine">
+      Add Medicine
+    </button>
+  </div>
+  {% endif %}
+
+</div>
+
+<!-- Add Medicine Modal -->
+<div class="modal fade" id="addMedicineModal" tabindex="-1" aria-labelledby="addMedicineModalLabel" aria-modal="true">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content">
+      <div class="modal-header border-0 pb-0">
+        <h3 class="modal-title fw-700" id="addMedicineModalLabel" data-i18n="modal_add_medicine">Add Medicine</h3>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form method="POST" action="{{ url_for('admin_stock_add') }}">
+        <div class="modal-body px-4">
+          <div class="row g-3">
+            <div class="col-12">
+              <label for="med_name" class="form-label fw-500 required" data-i18n="label_med_name">Medicine Name</label>
+              <input type="text" class="form-control" id="med_name" name="med_name" required />
+            </div>
+            <div class="col-md-6">
+              <label for="category" class="form-label fw-500" data-i18n="label_category">Category</label>
+              <select class="form-select" id="category" name="category">
+                <option value="">— Select —</option>
+                <option>Antidiabetic</option>
+                <option>Antihypertensive</option>
+                <option>Analgesic</option>
+                <option>Antibiotic</option>
+                <option>Supplement</option>
+                <option>Electrolyte</option>
+                <option>Other</option>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label for="unit" class="form-label fw-500" data-i18n="label_unit">Unit</label>
+              <select class="form-select" id="unit" name="unit">
+                <option value="tablet">Tablet</option>
+                <option value="capsule">Capsule</option>
+                <option value="sachet">Sachet</option>
+                <option value="ml">ml (liquid)</option>
+                <option value="vial">Vial</option>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label for="low_stock_threshold" class="form-label fw-500" data-i18n="label_min_stock">Min Stock Alert</label>
+              <input type="number" class="form-control" id="low_stock_threshold" name="low_stock_threshold" value="50" min="0" />
+            </div>
+            <hr class="my-2" />
+            <div class="col-12"><strong data-i18n="label_batch_info">Batch Information</strong></div>
+            <div class="col-md-6">
+              <label for="batch_number" class="form-label fw-500" data-i18n="label_batch">Batch Number</label>
+              <input type="text" class="form-control" id="batch_number" name="batch_number" />
+            </div>
+            <div class="col-md-6">
+              <label for="stock_qty" class="form-label fw-500 required" data-i18n="label_qty">Quantity</label>
+              <input type="number" class="form-control" id="stock_qty" name="stock_qty" min="0" required />
+            </div>
+            <div class="col-md-6">
+              <label for="expiry_date" class="form-label fw-500 required" data-i18n="label_expiry">Expiry Date</label>
+              <input type="date" class="form-control" id="expiry_date" name="expiry_date" required />
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer border-0 justify-content-end gap-2">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" data-i18n="btn_cancel">Cancel</button>
+          <button type="submit" class="btn btn-teal px-4" data-i18n="btn_add_medicine">Add Medicine</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Desktop filter
+const stockFilter = document.getElementById('stock-filter');
+const statusFilter = document.getElementById('status-filter');
+
+function applyFilters() {
+  const name = (stockFilter ? stockFilter.value.toLowerCase() : '');
+  const status = (statusFilter ? statusFilter.value : '');
+  const rows = document.querySelectorAll('#stock-table tbody tr, .stock-card');
+  rows.forEach(row => {
+    const rowName = row.dataset.name || '';
+    const rowStatus = row.dataset.status || '';
+    const nameMatch = !name || rowName.includes(name);
+    const statusMatch = !status || rowStatus === status;
+    row.style.display = (nameMatch && statusMatch) ? '' : 'none';
+  });
+}
+
+if (stockFilter) stockFilter.addEventListener('input', applyFilters);
+if (statusFilter) statusFilter.addEventListener('change', applyFilters);
+</script>
+{% endblock %}

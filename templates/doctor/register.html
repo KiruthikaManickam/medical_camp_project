@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Doctor Registration{% endblock %}
+
+{% block content %}
+<div class="page-container" style="max-width: 650px; margin: 0 auto;">
+  <div class="page-header text-center mb-4">
+    <h1 class="page-title"><i class="bi bi-heart-pulse-fill text-danger me-2"></i>Doctor Registration</h1>
+    <p class="page-subtitle text-muted">Join the Medical Camp clinical volunteer team. Admin approval is required before account activation.</p>
+  </div>
+
+  <div class="card card-custom shadow-sm">
+    <div class="card-body p-4">
+      <form method="POST" action="{{ url_for('doctor_register') }}">
+        <div class="row g-3">
+          <div class="col-12">
+            <label class="form-label fw-600 required">Full Name (with Dr. prefix)</label>
+            <input type="text" class="form-control form-control-lg" name="name" placeholder="e.g., Dr. Rajesh Kannan" required />
+          </div>
+
+          <div class="col-md-6">
+            <label class="form-label fw-600 required">Mobile Phone Number</label>
+            <input type="tel" class="form-control" name="phone" placeholder="10-digit mobile" pattern="[0-9]{10}" required />
+          </div>
+
+          <div class="col-md-6">
+            <label class="form-label fw-600">Email Address</label>
+            <input type="email" class="form-control" name="email" placeholder="e.g., doctor@hospital.com" />
+          </div>
+
+          <div class="col-md-6">
+            <label class="form-label fw-600 required">Medical Council Reg. Number</label>
+            <input type="text" class="form-control" name="reg_number" placeholder="e.g., TN-MED-2024-892" required />
+          </div>
+
+          <div class="col-md-6">
+            <label class="form-label fw-600 required">Specialization</label>
+            <input type="text" class="form-control" name="specialization" placeholder="e.g., General Medicine / Pediatrics" required />
+          </div>
+
+          <div class="col-12">
+            <label class="form-label fw-600 required">Assigned / Preferred Area</label>
+            <select class="form-select form-select-lg" name="assigned_area" required>
+              <option value="">— Select Preferred Service Area —</option>
+              {% for loc in locations %}
+              <option value="{{ loc.area_ward }}">{{ loc.area_ward }} ({{ loc.pincode }}) — {{ loc.district or 'TN' }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="col-12">
+            <label class="form-label fw-600 required">Account Password</label>
+            <input type="password" class="form-control" name="password" placeholder="Create a secure password" minlength="4" required />
+          </div>
+        </div>
+
+        <div class="alert alert-info mt-4 mb-3 small d-flex align-items-center">
+          <i class="bi bi-info-circle-fill me-2 fs-5"></i>
+          <span>After submission, your profile will be reviewed by the Camp Administrator. Once approved, you can log in directly with your role.</span>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center mt-3">
+          <a href="{{ url_for('login') }}" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left me-1"></i> Back to Login
+          </a>
+          <button type="submit" class="btn btn-teal btn-lg px-4">
+            <i class="bi bi-send-check me-2"></i> Submit for Approval
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,363 @@
+{% extends "base.html" %}
+{% block title %}Schedule Camp{% endblock %}
+
+{% block content %}
+<div class="page-container">
+
+  <!-- Page header -->
+  <div class="page-header">
+    <div>
+      <h1 class="page-title" data-i18n="camp_schedule_title">Camp Scheduler</h1>
+      <p class="page-subtitle text-muted" data-i18n="camp_schedule_sub">
+        Schedule and publish a medical camp
+      </p>
+    </div>
+  </div>
+
+  <!-- Step progress indicator -->
+  <div class="step-progress mb-4" role="progressbar" aria-valuenow="{{ step }}" aria-valuemin="1" aria-valuemax="3">
+    {% for i in [1, 2, 3] %}
+    <div class="step-item {% if i < step %}step-done{% elif i == step %}step-active{% endif %}">
+      <div class="step-circle" aria-label="Step {{ i }}">
+        {% if i < step %}
+          <i class="bi bi-check-lg"></i>
+        {% else %}
+          {{ i }}
+        {% endif %}
+      </div>
+      <div class="step-label">
+        {% if i == 1 %}<span data-i18n="step_details">Details</span>
+        {% elif i == 2 %}<span data-i18n="step_preview">Preview</span>
+        {% else %}<span data-i18n="step_publish">Publish</span>
+        {% endif %}
+      </div>
+    </div>
+    {% if i < 3 %}<div class="step-line {% if i < step %}step-line-done{% endif %}"></div>{% endif %}
+    {% endfor %}
+  </div>
+
+  <!-- ── STEP 1: Camp Details ─────────────────────────────────── -->
+  {% if step == 1 %}
+  <div class="card card-custom">
+    <div class="card-header-custom">
+      <h2 class="card-title-custom" data-i18n="step1_title">Step 1: Camp Details</h2>
+    </div>
+    <div class="card-body p-4">
+      <form method="POST" action="{{ url_for('camp_schedule') }}" id="camp-step1-form" novalidate>
+        <input type="hidden" name="step" value="1" />
+
+        <div class="row g-3">
+
+          <!-- Area / Location -->
+          <div class="col-12">
+            <label for="loc_id" class="form-label fw-500 required" data-i18n="label_area">
+              Area / Ward
+            </label>
+            <select class="form-select form-select-lg" id="loc_id" name="loc_id" required>
+              <option value="" data-i18n="select_area">— Select Area —</option>
+              {% for loc in locations %}
+              <option value="{{ loc.loc_id }}">{{ loc.area_ward }} ({{ loc.pincode }})</option>
+              {% endfor %}
+            </select>
+            <div class="invalid-feedback" data-i18n="error_area_required">
+              Please select an area.
+            </div>
+          </div>
+
+          <!-- Camp date -->
+          <div class="col-md-6">
+            <label for="camp_date" class="form-label fw-500 required" data-i18n="label_camp_date">
+              Camp Date
+            </label>
+            <input type="date" class="form-control form-control-lg"
+                   id="camp_date" name="camp_date"
+                   min="{{ now.strftime('%Y-%m-%d') }}"
+                   required />
+            <div class="invalid-feedback" data-i18n="error_date_required">
+              Please select a date.
+            </div>
+          </div>
+
+          <!-- Day type -->
+          <div class="col-md-6">
+            <label class="form-label fw-500 required" data-i18n="label_day_type">
+              Day Type
+            </label>
+            <div class="day-type-toggle" role="group" aria-label="Day type selection">
+              <input type="radio" class="btn-check" name="day_type" id="day-wed" value="WED" required />
+              <label class="btn btn-outline-teal btn-lg" for="day-wed">
+                <i class="bi bi-calendar-week me-1"></i>
+                <span data-i18n="wednesday">Wednesday</span>
+              </label>
+              <input type="radio" class="btn-check" name="day_type" id="day-sat" value="SAT" required />
+              <label class="btn btn-outline-teal btn-lg" for="day-sat">
+                <i class="bi bi-calendar-week me-1"></i>
+                <span data-i18n="saturday">Saturday</span>
+              </label>
+            </div>
+            <div class="invalid-feedback d-block" id="day-type-error" style="display:none!important">
+              <span data-i18n="error_day_type_required">Please select WED or SAT.</span>
+            </div>
+          </div>
+
+          <!-- Venue -->
+          <div class="col-12">
+            <label for="venue" class="form-label fw-500 required" data-i18n="label_venue">
+              Venue / Location Name
+            </label>
+            <input type="text" class="form-control form-control-lg"
+                   id="venue" name="venue"
+                   placeholder="e.g., Ward 2 Community Hall"
+                   required
+                   maxlength="200" />
+            <div class="invalid-feedback" data-i18n="error_venue_required">
+              Please enter the venue.
+            </div>
+          </div>
+        </div>
+
+        <div class="d-flex justify-content-end mt-4">
+          <button type="submit" class="btn btn-teal btn-lg px-5" data-i18n="btn_next_preview">
+            Next: Preview Recipients
+            <i class="bi bi-arrow-right ms-2"></i>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ── STEP 2: Recipient Preview ────────────────────────────── -->
+  {% elif step == 2 %}
+  <div class="card card-custom">
+    <div class="card-header-custom">
+      <h2 class="card-title-custom" data-i18n="step2_title">Step 2: Recipient Preview</h2>
+    </div>
+    <div class="card-body p-4">
+
+      <!-- Summary banner -->
+      <div class="recipient-summary-banner">
+        <i class="bi bi-people-fill text-teal me-2"></i>
+        <span class="fw-600">
+          {{ recipients | length }}
+        </span>
+        <span class="ms-1" data-i18n="recipients_in">residents in</span>
+        <span class="fw-600 ms-1">{{ camp.area_ward }}</span>
+        <span class="ms-1" data-i18n="will_be_notified">will be notified</span>
+      </div>
+
+      <!-- Camp info summary -->
+      <div class="camp-summary-row mt-3 mb-3">
+        <div class="camp-summary-item">
+          <i class="bi bi-calendar-event text-muted me-1"></i>
+          <span>{{ camp.camp_date }}</span>
+        </div>
+        <div class="camp-summary-item">
+          <i class="bi bi-clock text-muted me-1"></i>
+          <span class="badge bg-teal text-white">{{ camp.day_type }}</span>
+        </div>
+        <div class="camp-summary-item">
+          <i class="bi bi-geo-alt text-muted me-1"></i>
+          <span>{{ camp.venue }}</span>
+        </div>
+      </div>
+
+      <!-- Recipients list (scrollable) -->
+      {% if recipients %}
+      <div class="recipients-scroll-list">
+        <table class="table table-sm table-hover mb-0">
+          <thead class="table-light sticky-top">
+            <tr>
+              <th scope="col">#</th>
+              <th scope="col" data-i18n="col_name">Name</th>
+              <th scope="col" data-i18n="col_patient_id">Patient ID</th>
+              <th scope="col" data-i18n="col_phone">Phone</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in recipients %}
+            <tr>
+              <td>{{ loop.index }}</td>
+              <td>{{ r.name }}</td>
+              <td><code>{{ r.patient_id }}</code></td>
+              <td class="text-muted"><i class="bi bi-phone me-1"></i>{{ r.masked_phone }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="empty-state py-4">
+        <i class="bi bi-people empty-state-icon"></i>
+        <p class="empty-state-text" data-i18n="no_recipients">
+          No patients found in this area who have given consent.
+        </p>
+        <a href="{{ url_for('patient_register') }}" class="btn btn-teal btn-sm" data-i18n="btn_register_patient">
+          Register Patients
+        </a>
+      </div>
+      {% endif %}
+
+      <!-- Action buttons -->
+      <div class="d-flex gap-2 justify-content-between mt-4">
+        <a href="{{ url_for('camp_schedule') }}" class="btn btn-outline-secondary btn-lg">
+          <i class="bi bi-arrow-left me-2"></i>
+          <span data-i18n="btn_back">Back</span>
+        </a>
+        <form method="POST" action="{{ url_for('camp_publish') }}" id="publish-form">
+          <button type="button" class="btn btn-teal btn-lg px-5" id="confirm-publish-btn"
+                  data-bs-toggle="modal" data-bs-target="#publishModal">
+            <i class="bi bi-whatsapp me-2"></i>
+            <span>Publish &amp; Send WhatsApp</span>
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Publish confirmation modal -->
+  <div class="modal fade" id="publishModal" tabindex="-1" aria-labelledby="publishModalLabel" aria-modal="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header border-0">
+          <h3 class="modal-title fw-700" id="publishModalLabel" data-i18n="modal_confirm_title">
+            Confirm Publication
+          </h3>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body text-center py-3">
+          <div class="confirm-icon mb-3">
+            <i class="bi bi-send-check-fill text-teal"></i>
+          </div>
+          <p data-i18n="modal_confirm_body">
+            This will schedule the camp and prepare
+            <strong>{{ recipients | length }} WhatsApp messages</strong>
+            (one per registered patient in this area).
+            You can send them from the Alerts log after publishing.
+          </p>
+        </div>
+        <div class="modal-footer border-0 justify-content-center gap-2">
+          <button type="button" class="btn btn-outline-secondary btn-lg px-4"
+                  data-bs-dismiss="modal" data-i18n="btn_cancel">Cancel</button>
+          <form method="POST" action="{{ url_for('camp_publish') }}">
+            <button type="submit" class="btn btn-teal btn-lg px-4" data-i18n="btn_confirm_publish">
+              <i class="bi bi-send-fill me-2"></i>
+              Confirm &amp; Publish
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── STEP 3: Success ──────────────────────────────────────── -->
+  {% elif step == 3 %}
+  <div class="card card-custom text-center py-5">
+    <div class="card-body">
+      <div class="success-animation mb-4">
+        <div class="success-circle">
+          <i class="bi bi-check-lg"></i>
+        </div>
+      </div>
+      <h2 class="fw-700 text-teal mb-2">Camp Published &amp; WhatsApp Notifications Triggered!</h2>
+      <p class="text-muted mb-4">
+        Camp has been saved. WhatsApp messages are automatically dispatched for all registered patients in this area.
+      </p>
+
+      <div class="sms-result-cards mb-4">
+        {% set total_sent = (sms_result.mock or 0) + (sms_result.sent or 0) %}
+        {% if total_sent %}
+        <div class="sms-result-item sms-sent">
+          <i class="bi bi-whatsapp text-success fs-3"></i>
+          <span class="sms-count">{{ total_sent }}</span>
+          <span>WhatsApp messages sent</span>
+        </div>
+        {% endif %}
+      </div>
+
+      <!-- Auto-Launch Buttons Container -->
+      {% if whatsapp_links %}
+      <div class="card shadow-sm p-3 mb-4 mx-auto text-start border-success" style="max-width: 600px; background: #f0fdf4;">
+        <div class="d-flex align-items-center justify-content-between mb-3">
+          <div class="fw-700 text-success fs-6">
+            <i class="bi bi-broadcast me-2"></i>Target Area Recipients ({{ whatsapp_links | length }})
+          </div>
+          <button type="button" class="btn btn-sm btn-success fw-600 shadow-sm" id="btn-open-all-whatsapp">
+            <i class="bi bi-lightning-charge-fill me-1"></i>Auto-Open WhatsApp Chats
+          </button>
+        </div>
+        <div class="list-group list-group-flush border rounded bg-white" style="max-height: 200px; overflow-y: auto;">
+          {% for w in whatsapp_links %}
+          <div class="list-group-item d-flex justify-content-between align-items-center py-2 px-3">
+            <div>
+              <span class="fw-600">{{ w.name }}</span>
+              <span class="text-muted small ms-2"><i class="bi bi-phone"></i> {{ w.phone }}</span>
+            </div>
+            <a href="{{ w.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-success whatsapp-patient-link">
+              <i class="bi bi-whatsapp me-1"></i>Open
+            </a>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+
+      <div class="d-flex gap-2 justify-content-center mt-3 flex-wrap">
+        <a href="{{ url_for('sms_log') }}" class="btn btn-outline-teal btn-lg">
+          <i class="bi bi-whatsapp me-2"></i>View All Alerts
+        </a>
+        <a href="{{ url_for('camp_schedule') }}" class="btn btn-teal btn-lg">
+          <i class="bi bi-plus-circle me-2"></i>Schedule Another
+        </a>
+        <a href="{{ url_for('admin_dashboard') }}" class="btn btn-outline-secondary btn-lg">
+          <i class="bi bi-house me-2"></i>Dashboard
+        </a>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Auto-select day type based on date
+const dateInput = document.getElementById('camp_date');
+if (dateInput) {
+  dateInput.addEventListener('change', function() {
+    const d = new Date(this.value + 'T00:00:00');
+    const dow = d.getDay(); // 0=Sun, 3=Wed, 6=Sat
+    const wedRadio = document.getElementById('day-wed');
+    const satRadio = document.getElementById('day-sat');
+    if (dow === 3 && wedRadio) wedRadio.checked = true;
+    if (dow === 6 && satRadio) satRadio.checked = true;
+  });
+}
+
+// Form validation
+const form = document.getElementById('camp-step1-form');
+if (form) {
+  form.addEventListener('submit', function(e) {
+    if (!form.checkValidity()) {
+      e.preventDefault();
+      e.stopPropagation();
+      const dayTypeError = document.getElementById('day-type-error');
+      const wedRadio = document.getElementById('day-wed');
+      const satRadio = document.getElementById('day-sat');
+      if (!wedRadio.checked && !satRadio.checked) {
+        dayTypeError.style.display = 'block';
+      }
+    }
+    form.classList.add('was-validated');
+  });
+}
+// Automatically launch the WhatsApp chat directly on page load
+window.addEventListener('DOMContentLoaded', function() {
+  const links = document.querySelectorAll('.whatsapp-patient-link');
+  if (links && links.length > 0) {
+    // Open the primary patient chat immediately
+    window.location.href = links[0].href;
+  }
+});
+</script>
+{% endblock %}

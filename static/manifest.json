@@ -1,0 +1,43 @@
+{
+  "name": "Medical Camp — மருத்துவ முகாம்",
+  "short_name": "MedCamp",
+  "description": "Community medical camp management for Tamil Nadu — bi-weekly camps, SMS alerts, and patient health records.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0F766E",
+  "orientation": "portrait-primary",
+  "lang": "en",
+  "categories": ["health", "medical", "productivity"],
+  "icons": [
+    {
+      "src": "/static/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/static/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Register Patient",
+      "short_name": "Register",
+      "description": "Register a new patient",
+      "url": "/patient/register",
+      "icons": [{ "src": "/static/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "New Camp",
+      "short_name": "New Camp",
+      "description": "Schedule a medical camp",
+      "url": "/admin/camps",
+      "icons": [{ "src": "/static/icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

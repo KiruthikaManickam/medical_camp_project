@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Registration Successful{% endblock %}
+
+{% block content %}
+<div class="page-container text-center py-5">
+  <div class="success-animation mb-4">
+    <div class="success-circle success-circle-lg">
+      <i class="bi bi-check-lg"></i>
+    </div>
+  </div>
+
+  <h1 class="fw-700 text-teal mb-2" data-i18n="success_registered">Registration Successful!</h1>
+  <p class="text-muted mb-4" data-i18n="success_registered_sub">
+    Patient has been successfully registered.
+  </p>
+
+  <!-- Patient ID card -->
+  <div class="patient-id-card mx-auto mb-4">
+    <div class="patient-id-label" data-i18n="label_patient_id">Patient ID</div>
+    <div class="patient-id-value">{{ patient_id }}</div>
+    <div class="patient-id-name text-muted">{{ patient_name }}</div>
+    <button class="btn btn-sm btn-outline-teal mt-2" onclick="copyId('{{ patient_id }}')" id="copy-btn">
+      <i class="bi bi-clipboard me-1"></i>
+      <span data-i18n="btn_copy_id">Copy ID</span>
+    </button>
+  </div>
+
+  {% if pending_approval %}
+  <div class="alert alert-warning d-inline-flex align-items-center mx-auto" style="max-width:500px">
+    <i class="bi bi-hourglass-split me-2"></i>
+    <span>Your registration is <strong>pending Admin verification</strong>. You can sign in once approved.</span>
+  </div>
+  {% else %}
+  <div class="alert alert-info d-inline-flex align-items-center mx-auto" style="max-width:500px">
+    <i class="bi bi-info-circle-fill me-2"></i>
+    <span data-i18n="success_otp_note">
+      Default login OTP is <strong>1234</strong>. The patient can log in using their phone number.
+    </span>
+  </div>
+  {% endif %}
+
+  <div class="d-flex gap-2 justify-content-center mt-4 flex-wrap">
+    {% if current_user %}
+    <a href="{{ url_for('patient_register') }}" class="btn btn-teal btn-lg">
+      <i class="bi bi-person-plus me-2"></i>
+      <span data-i18n="btn_register_another">Register Another</span>
+    </a>
+    <a href="{{ url_for('patient_passbook') }}?patient_id={{ patient_id }}" class="btn btn-outline-teal btn-lg">
+      <i class="bi bi-journal-medical me-2"></i>
+      <span data-i18n="btn_view_passbook">View Passbook</span>
+    </a>
+    <a href="{{ url_for('admin_dashboard') }}" class="btn btn-outline-secondary btn-lg">
+      <i class="bi bi-house me-2"></i>
+      <span data-i18n="btn_dashboard">Dashboard</span>
+    </a>
+    {% else %}
+    <a href="{{ url_for('login') }}" class="btn btn-teal btn-lg">
+      <i class="bi bi-box-arrow-in-right me-2"></i>
+      <span>Back to Login</span>
+    </a>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function copyId(id) {
+  navigator.clipboard.writeText(id).then(() => {
+    showToast('Patient ID copied!', 'success');
+    const btn = document.getElementById('copy-btn');
+    btn.innerHTML = '<i class="bi bi-clipboard-check me-1"></i>Copied!';
+    setTimeout(() => { btn.innerHTML = '<i class="bi bi-clipboard me-1"></i>Copy ID'; }, 2000);
+  });
+}
+</script>
+{% endblock %}

@@ -1,0 +1,413 @@
+{% extends "base.html" %}
+{% block title %}Patient Registration{% endblock %}
+
+{% block content %}
+<div class="page-container">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title" data-i18n="register_title">Patient Registration</h1>
+      <p class="page-subtitle text-muted" data-i18n="register_sub">
+        Aadhaar Card Extraction & Onboarding · ஆதார் பதிவு
+      </p>
+    </div>
+  </div>
+
+  <!-- Progress bar -->
+  <div class="step-progress mb-4" role="progressbar" aria-valuenow="{{ step }}" aria-valuemin="1" aria-valuemax="3">
+    {% for i in [1, 2, 3] %}
+    <div class="step-item {% if i < step %}step-done{% elif i == step %}step-active{% endif %}">
+      <div class="step-circle">
+        {% if i < step %}<i class="bi bi-check-lg"></i>
+        {% else %}{{ i }}{% endif %}
+      </div>
+      <div class="step-label">
+        {% if i == 1 %}<span data-i18n="step_personal">Aadhaar & Personal</span>
+        {% elif i == 2 %}<span data-i18n="step_location">Location</span>
+        {% else %}<span data-i18n="step_consent">Consent</span>
+        {% endif %}
+      </div>
+    </div>
+    {% if i < 3 %}<div class="step-line {% if i < step %}step-line-done{% endif %}"></div>{% endif %}
+    {% endfor %}
+  </div>
+
+  {% if step == 1 %}
+  <!-- ── STEP 1: Aadhaar Upload & Personal Details ─────────────── -->
+  <div class="card card-custom">
+    <div class="card-header-custom d-flex align-items-center justify-content-between">
+      <h2 class="card-title-custom" data-i18n="step1_personal">Step 1: Aadhaar & Personal Details</h2>
+      <span class="badge bg-teal text-white"><i class="bi bi-card-heading me-1"></i>Aadhaar Auto-Extraction</span>
+    </div>
+    <div class="card-body p-4">
+
+      <!-- ── AADHAAR CARD UPLOADING SECTION ──────────────────────── -->
+      <div class="aadhaar-upload-box p-3 mb-4 rounded-3 border bg-light">
+        <div class="d-flex align-items-center justify-content-between mb-2">
+          <span class="badge bg-teal px-3 py-2 fs-6">
+            <i class="bi bi-card-heading me-1"></i>Aadhaar Card Upload Section / ஆதார் அட்டை பதிவேற்றம்
+          </span>
+          <span class="badge bg-secondary-subtle text-secondary small">
+            Mobile Number & Area will be taken directly from Aadhaar
+          </span>
+        </div>
+
+        <div class="row g-3 align-items-center mt-1">
+          <!-- File dropzone -->
+          <div class="col-md-7">
+            <div class="p-3 border border-2 border-dashed rounded text-center bg-white cursor-pointer"
+                 id="aadhaar-dropzone" onclick="document.getElementById('aadhaar-file-input').click()">
+              <i class="bi bi-cloud-arrow-up-fill text-teal fs-2"></i>
+              <div class="fw-600 mt-1">Upload Aadhaar Card (Image / Scan / PDF)</div>
+              <div class="text-muted small">PNG, JPG, WEBP, PDF — Auto-extracts Patient Number & Area</div>
+              <input type="file" id="aadhaar-file-input" accept="image/*,.pdf" class="d-none" />
+              <button type="button" class="btn btn-sm btn-outline-teal mt-2" onclick="event.stopPropagation(); document.getElementById('aadhaar-file-input').click()">
+                <i class="bi bi-folder2-open me-1"></i>Choose Aadhaar File
+              </button>
+            </div>
+          </div>
+
+          <!-- Quick demo Aadhaar cards -->
+          <div class="col-md-5">
+            <div class="p-2 border rounded bg-white">
+              <div class="small fw-700 text-muted mb-1">
+                <i class="bi bi-lightning-charge-fill text-warning me-1"></i>Or Click Demo Aadhaar Card:
+              </div>
+              <div class="d-grid gap-1">
+                <button type="button" class="btn btn-outline-secondary btn-sm text-start py-1" onclick="scanSampleAadhaar('kg')">
+                  <span class="badge bg-teal me-1">Karungalpalayam</span> <strong>7448933092</strong>
+                </button>
+                <button type="button" class="btn btn-outline-secondary btn-sm text-start py-1" onclick="scanSampleAadhaar('kp')">
+                  <span class="badge bg-teal me-1">Kollampalayam</span> <strong>8667886351</strong>
+                </button>
+                <button type="button" class="btn btn-outline-secondary btn-sm text-start py-1" onclick="scanSampleAadhaar('tc')">
+                  <span class="badge bg-teal me-1">Teachers Colony</span> <strong>9489440833</strong>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Scan progress spinner -->
+        <div id="scan-progress" class="mt-3 d-none text-center py-2 bg-white rounded border">
+          <div class="spinner-border spinner-border-sm text-teal me-2" role="status"></div>
+          <span class="fw-500 text-teal">Scanning Aadhaar card... extracting mobile number and area</span>
+        </div>
+
+        <!-- Extracted banner -->
+        <div id="aadhaar-extracted-banner" class="alert alert-success mt-3 mb-0 d-none align-items-center">
+          <i class="bi bi-check-circle-fill fs-4 text-success me-3"></i>
+          <div>
+            <strong>Aadhaar Verified & Extracted!</strong>
+            <div id="aadhaar-extracted-details" class="small mt-1"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── FORM ─────────────────────────────────────────────── -->
+      <form method="POST" action="{{ url_for('patient_register') }}" id="register-step1-form" novalidate>
+        <input type="hidden" name="step" value="1" />
+        <input type="hidden" name="aadhaar_number" id="aadhaar_number" value="{{ draft.aadhaar_number if draft else '' }}" />
+        <input type="hidden" name="aadhaar_file" id="aadhaar_file" value="{{ draft.aadhaar_file if draft else '' }}" />
+        <input type="hidden" name="loc_id" id="loc_id_hidden" value="{{ draft.loc_id if draft else '' }}" />
+        <input type="hidden" name="area_ward" id="area_ward_hidden" value="{{ draft.area_ward if draft else '' }}" />
+
+        <div class="row g-3">
+
+          <div class="col-12 col-md-6">
+            <label for="phone" class="form-label fw-500 required" data-i18n="label_phone">
+              Mobile Number (Taken from Aadhaar)
+            </label>
+            <div class="input-group">
+              <span class="input-group-text"><i class="bi bi-telephone-fill text-teal"></i></span>
+              <input type="tel" class="form-control form-control-lg fw-600" id="phone" name="phone"
+                     placeholder="9XXXXXXXXX"
+                     value="{{ draft.phone if draft else '' }}"
+                     inputmode="tel" maxlength="15" required pattern="[0-9]{10}" />
+            </div>
+            <div class="form-text" id="phone-hint">Extracted automatically from uploaded Aadhaar card.</div>
+            <div class="invalid-feedback" data-i18n="error_phone_invalid">Enter a valid 10-digit number.</div>
+          </div>
+
+          <div class="col-12 col-md-6">
+            <label for="name" class="form-label fw-500 required" data-i18n="label_name">Full Name</label>
+            <input type="text" class="form-control form-control-lg" id="name" name="name"
+                   placeholder="e.g., Saravanan K"
+                   value="{{ draft.name if draft else '' }}"
+                   required maxlength="150" />
+            <div class="invalid-feedback" data-i18n="error_name_required">Please enter the full name.</div>
+          </div>
+
+          <div class="col-12 col-md-6">
+            <label for="dob" class="form-label fw-500" data-i18n="label_dob">Date of Birth</label>
+            <input type="date" class="form-control form-control-lg" id="dob" name="dob"
+                   value="{{ draft.dob if draft else '' }}"
+                   max="{{ now.strftime('%Y-%m-%d') }}" />
+          </div>
+
+          <div class="col-12 col-md-6">
+            <label for="blood_group" class="form-label fw-500" data-i18n="label_blood_group">Blood Group</label>
+            <select class="form-select form-select-lg" id="blood_group" name="blood_group">
+              <option value="" data-i18n="select_blood_group">— Select —</option>
+              {% for bg in ['A+','A-','B+','B-','AB+','AB-','O+','O-'] %}
+              <option value="{{ bg }}" {% if draft and draft.blood_group == bg %}selected{% endif %}>{{ bg }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="col-12">
+            <label class="form-label fw-500" data-i18n="label_chronic">Chronic Conditions</label>
+            <div class="checkbox-pill-group">
+              {% set conditions = [('diabetes','Diabetes / சர்க்கரை'),('hypertension','Hypertension / BP'),('asthma','Asthma'),('thyroid','Thyroid'),('heart','Heart Disease')] %}
+              {% for val, label in conditions %}
+              <label class="checkbox-pill">
+                <input type="checkbox" name="chronic_conditions" value="{{ val }}"
+                       {% if draft and val in draft.chronic_conditions %}checked{% endif %} />
+                <span>{{ label }}</span>
+              </label>
+              {% endfor %}
+            </div>
+          </div>
+
+          <div class="col-12">
+            <label for="allergies" class="form-label fw-500" data-i18n="label_allergies">Allergies</label>
+            <input type="text" class="form-control" id="allergies" name="allergies"
+                   placeholder="e.g., Penicillin, Sulfa"
+                   value="{{ draft.allergies if draft else '' }}" />
+            <div class="form-text" data-i18n="help_allergies">Leave blank if none known</div>
+          </div>
+        </div>
+
+        <div class="d-flex justify-content-end mt-4">
+          <button type="submit" class="btn btn-teal btn-lg px-5" data-i18n="btn_next">
+            Next: Review Location <i class="bi bi-arrow-right ms-2"></i>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  {% elif step == 2 %}
+  <!-- ── STEP 2: Location ─────────────────────────────────────── -->
+  <div class="card card-custom">
+    <div class="card-header-custom d-flex align-items-center justify-content-between">
+      <h2 class="card-title-custom" data-i18n="step2_location">Step 2: Location Details</h2>
+      {% if draft and draft.area_ward %}
+      <span class="badge bg-success-subtle text-success border border-success">
+        <i class="bi bi-check-circle me-1"></i>Extracted from Aadhaar: {{ draft.area_ward }}
+      </span>
+      {% endif %}
+    </div>
+    <div class="card-body p-4">
+      <form method="POST" action="{{ url_for('patient_register') }}" novalidate>
+        <input type="hidden" name="step" value="2" />
+
+        <div class="mb-4">
+          <label for="loc_id" class="form-label fw-500 required" data-i18n="label_area_ward">Area / Ward</label>
+          <select class="form-select form-select-lg" id="loc_id" name="loc_id" required>
+            <option value="" data-i18n="select_area">— Select Area —</option>
+            {% for loc in locations %}
+            <option value="{{ loc.loc_id }}"
+                    {% if draft and (draft.loc_id == loc.loc_id|string or draft.loc_id == loc.loc_id or (draft.area_ward and draft.area_ward.lower() in loc.area_ward.lower())) %}selected{% endif %}>
+              {{ loc.area_ward }} — {{ loc.pincode }}
+            </option>
+            {% endfor %}
+          </select>
+          <div class="invalid-feedback" data-i18n="error_area_required">Please select an area.</div>
+          <div class="form-text" data-i18n="help_area">
+            This area determines which camp WhatsApp notifications the patient receives.
+          </div>
+        </div>
+
+        <!-- Review details entered so far -->
+        <div class="review-box mb-4">
+          <h3 class="review-box-title" data-i18n="summary_step1">Personal Details Summary</h3>
+          <div class="review-row"><span data-i18n="label_name">Name</span><strong>{{ draft.name }}</strong></div>
+          <div class="review-row"><span data-i18n="label_phone">Mobile Number</span><strong>{{ draft.phone }}</strong></div>
+          {% if draft.aadhaar_number %}
+          <div class="review-row"><span>Aadhaar Card UID</span><strong><code>{{ draft.aadhaar_number }}</code></strong></div>
+          {% endif %}
+          {% if draft.dob %}
+          <div class="review-row"><span data-i18n="label_dob">DOB</span><strong>{{ draft.dob }}</strong></div>
+          {% endif %}
+          {% if draft.blood_group %}
+          <div class="review-row"><span data-i18n="label_blood_group">Blood Group</span><strong>{{ draft.blood_group }}</strong></div>
+          {% endif %}
+        </div>
+
+        <div class="d-flex gap-2 justify-content-between mt-4">
+          <a href="{{ url_for('patient_register') }}" class="btn btn-outline-secondary btn-lg">
+            <i class="bi bi-arrow-left me-2"></i><span data-i18n="btn_back">Back</span>
+          </a>
+          <button type="submit" class="btn btn-teal btn-lg px-5">
+            <span data-i18n="btn_next">Next: Consent</span> <i class="bi bi-arrow-right ms-2"></i>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  {% elif step == 3 %}
+  <!-- ── STEP 3: Consent ──────────────────────────────────────── -->
+  <div class="card card-custom">
+    <div class="card-header-custom">
+      <h2 class="card-title-custom" data-i18n="step3_consent">Step 3: Consent & Confirmation</h2>
+    </div>
+    <div class="card-body p-4">
+
+      <!-- Full review before consent -->
+      <div class="review-box mb-4">
+        <h3 class="review-box-title" data-i18n="summary_all">Registration Summary</h3>
+        <div class="review-row"><span data-i18n="label_name">Name</span><strong>{{ draft.name }}</strong></div>
+        <div class="review-row"><span data-i18n="label_phone">Phone (from Aadhaar)</span><strong>{{ draft.phone }}</strong></div>
+        {% if draft.aadhaar_number %}
+        <div class="review-row"><span>Aadhaar UID</span><strong><code>{{ draft.aadhaar_number }}</code></strong></div>
+        {% endif %}
+        {% if draft.blood_group %}<div class="review-row"><span>Blood Group</span><strong>{{ draft.blood_group }}</strong></div>{% endif %}
+      </div>
+
+      <div class="consent-box mb-4">
+        <div class="consent-icon"><i class="bi bi-shield-check-fill text-teal"></i></div>
+        <div class="consent-text">
+          <p data-i18n="consent_statement_1">
+            I agree that my health information will be used to provide medical care through
+            this camp management system. My data will be kept confidential and will not be
+            shared with third parties.
+          </p>
+          <p class="mt-2 data-i18n="consent_statement_2">
+            I consent to receiving WhatsApp notifications about upcoming medical camps in my area.
+          </p>
+        </div>
+      </div>
+
+      <form method="POST" action="{{ url_for('patient_register') }}" novalidate id="consent-form">
+        <input type="hidden" name="step" value="3" />
+
+        <div class="consent-checkbox-wrapper mb-4">
+          <input class="form-check-input consent-check" type="checkbox" id="consent" name="consent" value="yes" required />
+          <label class="form-check-label fw-500" for="consent" data-i18n="consent_agree">
+            I have read and agree to the above terms
+          </label>
+          <div class="invalid-feedback" data-i18n="error_consent_required">
+            You must agree to continue.
+          </div>
+        </div>
+
+        <div class="d-flex gap-2 justify-content-between mt-4">
+          <a href="{{ url_for('patient_register') }}" class="btn btn-outline-secondary btn-lg">
+            <i class="bi bi-arrow-left me-2"></i><span data-i18n="btn_back">Back</span>
+          </a>
+          <button type="submit" class="btn btn-teal btn-lg px-5" id="register-submit">
+            <i class="bi bi-person-check-fill me-2"></i>
+            <span data-i18n="btn_complete_registration">Complete Registration</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function scanSampleAadhaar(sampleId) {
+  const progress = document.getElementById('scan-progress');
+  const banner = document.getElementById('aadhaar-extracted-banner');
+  const details = document.getElementById('aadhaar-extracted-details');
+
+  if (progress) progress.classList.remove('d-none');
+  if (banner) banner.classList.add('d-none');
+
+  try {
+    const formData = new FormData();
+    formData.append('sample', sampleId);
+
+    const res = await fetch('/api/scan-aadhaar', { method: 'POST', body: formData });
+    const data = await res.json();
+
+    if (data.success) {
+      applyExtractedAadhaar(data);
+    }
+  } catch(e) {
+    console.error('Scan failed:', e);
+  } finally {
+    if (progress) progress.classList.add('d-none');
+  }
+}
+
+// File upload handler
+const fileInput = document.getElementById('aadhaar-file-input');
+if (fileInput) {
+  fileInput.addEventListener('change', async function() {
+    if (!this.files || !this.files[0]) return;
+    const file = this.files[0];
+
+    const progress = document.getElementById('scan-progress');
+    const banner = document.getElementById('aadhaar-extracted-banner');
+    if (progress) progress.classList.remove('d-none');
+    if (banner) banner.classList.add('d-none');
+
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+
+      const res = await fetch('/api/scan-aadhaar', { method: 'POST', body: formData });
+      const data = await res.json();
+
+      if (data.success) {
+        applyExtractedAadhaar(data);
+      }
+    } catch(e) {
+      console.error('File scan error:', e);
+    } finally {
+      if (progress) progress.classList.add('d-none');
+    }
+  });
+}
+
+function applyExtractedAadhaar(data) {
+  const phone = document.getElementById('phone');
+  const name = document.getElementById('name');
+  const dob = document.getElementById('dob');
+  const bloodGroup = document.getElementById('blood_group');
+  const aadhaarNumber = document.getElementById('aadhaar_number');
+  const aadhaarFile = document.getElementById('aadhaar_file');
+  const locIdHidden = document.getElementById('loc_id_hidden');
+  const areaWardHidden = document.getElementById('area_ward_hidden');
+
+  if (phone && data.phone) phone.value = data.phone;
+  if (name && data.name) name.value = data.name;
+  if (dob && data.dob) dob.value = data.dob;
+  if (bloodGroup && data.blood_group) bloodGroup.value = data.blood_group;
+  if (aadhaarNumber && data.aadhaar_number) aadhaarNumber.value = data.aadhaar_number;
+  if (aadhaarFile && data.file_url) aadhaarFile.value = data.file_url;
+  if (locIdHidden && data.loc_id) locIdHidden.value = data.loc_id;
+  if (areaWardHidden && data.area_ward) areaWardHidden.value = data.area_ward;
+
+  const banner = document.getElementById('aadhaar-extracted-banner');
+  const details = document.getElementById('aadhaar-extracted-details');
+  if (banner && details) {
+    details.innerHTML = `
+      <strong>Mobile:</strong> <span class="badge bg-teal me-2">${data.phone || '—'}</span>
+      <strong>Area:</strong> <span class="badge bg-primary me-2">${data.area_ward || '—'}</span>
+      <strong>UID:</strong> <code>${data.aadhaar_number || '—'}</code>
+    `;
+    banner.classList.remove('d-none');
+    banner.classList.add('d-flex');
+  }
+}
+
+// Form validation
+const form = document.querySelector('form');
+if (form) {
+  form.addEventListener('submit', function(e) {
+    if (!form.checkValidity()) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    form.classList.add('was-validated');
+  });
+}
+</script>
+{% endblock %}

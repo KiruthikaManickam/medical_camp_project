@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="{{ 'ta' if lang == 'ta' else 'en' }}" data-lang="{{ lang }}">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <meta name="theme-color" content="#0F766E" />
+  <meta name="description" content="{% block meta_desc %}Tamil Nadu Medical Camp — Community Health Management{% endblock %}" />
+  <title>{% block title %}Medical Camp{% endblock %} | மருத்துவ முகாம்</title>
+
+  <!-- PWA -->
+  <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}" />
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/icon-192.png') }}" />
+
+  <!-- Google Fonts: Inter + Noto Sans Tamil -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Tamil:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Bootstrap 5 -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <!-- Bootstrap Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}" />
+
+  {% block head_extra %}{% endblock %}
+</head>
+<body class="app-body {% if current_role %}role-{{ current_role | lower }}{% endif %}">
+
+  <!-- Toast container -->
+  <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Skip to content -->
+  <a href="#main-content" class="visually-hidden-focusable skip-link">Skip to main content</a>
+
+  {% if current_user %}
+  <!-- ── HEADER ────────────────────────────────────────────────── -->
+  <header class="app-header d-flex align-items-center justify-content-between px-3 px-md-4">
+    <div class="d-flex align-items-center gap-2">
+      <!-- Mobile: hamburger / Desktop: logo -->
+      <button class="btn btn-icon d-md-none" id="sidebar-toggle" aria-label="Toggle menu">
+        <i class="bi bi-list fs-4"></i>
+      </button>
+      <a href="{{ url_for('dashboard') }}" class="header-brand d-flex align-items-center gap-2 text-decoration-none">
+        <div class="brand-icon">
+          <i class="bi bi-heart-pulse-fill"></i>
+        </div>
+        <div class="d-none d-sm-block">
+          <span class="brand-name" data-i18n="app_name">Medical Camp</span>
+          <span class="brand-sub d-block" data-i18n="app_sub">மருத்துவ முகாம்</span>
+        </div>
+      </a>
+    </div>
+
+    <div class="d-flex align-items-center gap-2">
+      <!-- Language toggle -->
+      <div class="lang-toggle" role="group" aria-label="Language selector">
+        <a href="{{ url_for('set_lang', lang='en') }}"
+           class="lang-btn {% if lang == 'en' %}active{% endif %}"
+           aria-pressed="{{ 'true' if lang == 'en' else 'false' }}">EN</a>
+        <span class="lang-sep">|</span>
+        <a href="{{ url_for('set_lang', lang='ta') }}"
+           class="lang-btn {% if lang == 'ta' %}active{% endif %}"
+           aria-pressed="{{ 'true' if lang == 'ta' else 'false' }}">தமிழ்</a>
+      </div>
+
+      <!-- User menu -->
+      <div class="dropdown">
+        <button class="btn btn-icon user-menu-btn" data-bs-toggle="dropdown" aria-expanded="false"
+                aria-label="User menu">
+          <div class="avatar-circle">
+            {{ current_user[0] | upper if current_user else 'U' }}
+          </div>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+          <li>
+            <span class="dropdown-item-text">
+              <span class="fw-600 d-block">{{ current_user }}</span>
+              <small class="text-muted">{{ current_role }}</small>
+            </span>
+          </li>
+          <li><hr class="dropdown-divider" /></li>
+          <li>
+            <a class="dropdown-item" href="{{ url_for('logout') }}">
+              <i class="bi bi-box-arrow-right me-2"></i>
+              <span data-i18n="logout">Logout</span>
+            </a>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </header>
+
+  <!-- ── LAYOUT WRAPPER ────────────────────────────────────────── -->
+  <div class="app-layout">
+
+    <!-- ── SIDEBAR (desktop) ─────────────────────────────────── -->
+    <aside class="app-sidebar" id="app-sidebar" aria-label="Navigation">
+      <nav class="sidebar-nav">
+        <ul class="nav-list" role="list">
+          {% if current_role == 'DOCTOR' %}
+          {# Doctor sidebar: Dashboard only #}
+          <li>
+            <a href="{{ url_for('doctor_dashboard') }}"
+               class="nav-link {% if request.endpoint and 'doctor_dashboard' in request.endpoint %}active{% endif %}">
+              <i class="bi bi-clipboard2-pulse nav-icon"></i>
+              <span>Dashboard</span>
+            </a>
+          </li>
+          {% elif current_role == 'PATIENT' %}
+          {# Patient sidebar: My Records only #}
+          <li>
+            <a href="{{ url_for('patient_passbook') }}"
+               class="nav-link {% if request.endpoint and 'passbook' in request.endpoint %}active{% endif %}">
+              <i class="bi bi-journal-medical nav-icon"></i>
+              <span data-i18n="nav_passbook">My Records</span>
+            </a>
+          </li>
+          {% else %}
+          {# Admin sidebar: Home #}
+          <li>
+            <a href="{{ url_for('dashboard') }}"
+               class="nav-link {% if request.endpoint and 'admin_dashboard' in request.endpoint %}active{% endif %}">
+              <i class="bi bi-house-heart-fill nav-icon"></i>
+              <span data-i18n="nav_home">Home</span>
+            </a>
+          </li>
+          {% endif %}
+          {% if current_role in ('ADMIN',) %}
+          <li>
+            <a href="{{ url_for('admin_approvals') }}"
+               class="nav-link {% if request.endpoint and 'approval' in request.endpoint %}active{% endif %}">
+              <i class="bi bi-shield-check nav-icon"></i>
+              <span>Approvals</span>
+            </a>
+          </li>
+          <li>
+            <a href="{{ url_for('admin_areas') }}"
+               class="nav-link {% if request.endpoint and 'area' in request.endpoint %}active{% endif %}">
+              <i class="bi bi-geo-alt nav-icon"></i>
+              <span>Areas &amp; Pincodes</span>
+            </a>
+          </li>
+          <li>
+            <a href="{{ url_for('camp_schedule') }}"
+               class="nav-link {% if request.endpoint and 'camp' in request.endpoint %}active{% endif %}">
+              <i class="bi bi-calendar-heart nav-icon"></i>
+              <span data-i18n="nav_camps">Camps</span>
+            </a>
+          </li>
+          <li>
+            <a href="{{ url_for('admin_patients') }}"
+               class="nav-link {% if request.endpoint and 'patient' in request.endpoint %}active{% endif %}">
+              <i class="bi bi-people-fill nav-icon"></i>
+              <span data-i18n="nav_patients">Patients</span>
+            </a>
+          </li>
+          <li>
+            <a href="{{ url_for('admin_stock') }}"
+               class="nav-link {% if request.endpoint and 'stock' in request.endpoint %}active{% endif %}">
+              <i class="bi bi-capsule nav-icon"></i>
+              <span data-i18n="nav_stock">Stock</span>
+            </a>
+          </li>
+          <li>
+            <a href="{{ url_for('sms_log') }}"
+               class="nav-link {% if request.endpoint and 'sms' in request.endpoint %}active{% endif %}">
+              <i class="bi bi-whatsapp text-success nav-icon"></i>
+              <span>WhatsApp Alerts</span>
+            </a>
+          </li>
+          {% endif %}
+        </ul>
+      </nav>
+
+      <!-- Sidebar footer -->
+      <div class="sidebar-footer">
+        <a href="{{ url_for('logout') }}" class="nav-link text-muted">
+          <i class="bi bi-box-arrow-right nav-icon"></i>
+          <span data-i18n="logout">Logout</span>
+        </a>
+      </div>
+    </aside>
+
+    <!-- ── MAIN CONTENT ──────────────────────────────────────── -->
+    <main class="app-main" id="main-content">
+      <!-- Flash messages -->
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          {% for category, message in messages %}
+            <div class="alert alert-{{ 'danger' if category == 'error' else category }} alert-dismissible d-flex align-items-center mx-3 mt-3"
+                 role="alert">
+              <i class="bi bi-{% if category == 'success' %}check-circle{% elif category == 'warning' %}exclamation-triangle{% else %}x-circle{% endif %}-fill me-2"></i>
+              <span>{{ message }}</span>
+              <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+          {% endfor %}
+        {% endif %}
+      {% endwith %}
+
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+  {%- set _logged_in = true %}
+
+  <!-- ── BOTTOM NAV (mobile only) ─────────────────────────────── -->
+  <nav class="bottom-nav d-md-none" aria-label="Bottom navigation">
+    {% if current_role == 'DOCTOR' %}
+    {# Doctor bottom nav: Dashboard only (no separate Home) #}
+    <a href="{{ url_for('doctor_dashboard') }}"
+       class="bottom-nav-item {% if request.endpoint and 'doctor_dashboard' in request.endpoint %}active{% endif %}">
+      <i class="bi bi-clipboard2-pulse"></i>
+      <span>Dashboard</span>
+    </a>
+    {% elif current_role == 'PATIENT' %}
+    <a href="{{ url_for('patient_passbook') }}"
+       class="bottom-nav-item {% if request.endpoint and 'passbook' in request.endpoint %}active{% endif %}">
+      <i class="bi bi-journal-medical"></i>
+      <span data-i18n="nav_passbook">My Records</span>
+    </a>
+    {% elif current_role == 'ADMIN' %}
+    <a href="{{ url_for('dashboard') }}"
+       class="bottom-nav-item {% if request.endpoint in ('admin_dashboard','dashboard') %}active{% endif %}">
+      <i class="bi bi-house-heart-fill"></i>
+      <span data-i18n="nav_home">Home</span>
+    </a>
+    <a href="{{ url_for('camp_schedule') }}"
+       class="bottom-nav-item {% if request.endpoint and 'camp' in request.endpoint %}active{% endif %}">
+      <i class="bi bi-calendar-heart"></i>
+      <span data-i18n="nav_camps">Camps</span>
+    </a>
+    <a href="{{ url_for('admin_patients') }}"
+       class="bottom-nav-item {% if request.endpoint and 'patient' in request.endpoint %}active{% endif %}">
+      <i class="bi bi-people-fill"></i>
+      <span data-i18n="nav_patients">Patients</span>
+    </a>
+    <a href="{{ url_for('admin_stock') }}"
+       class="bottom-nav-item {% if request.endpoint and 'stock' in request.endpoint %}active{% endif %}">
+      <i class="bi bi-capsule"></i>
+      <span data-i18n="nav_stock">Stock</span>
+    </a>
+    <a href="{{ url_for('sms_log') }}"
+       class="bottom-nav-item {% if request.endpoint and 'sms' in request.endpoint %}active{% endif %}">
+      <i class="bi bi-whatsapp text-success"></i>
+      <span>WhatsApp</span>
+    </a>
+    {% endif %}
+  </nav>
+
+  {% else %}
+  <!-- Not logged in — just content -->
+  <main id="main-content" class="login-main">
+    {{ self.content() }}
+  </main>
+  {% endif %}
+
+  <!-- Bootstrap JS -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <!-- App JS -->
+  <script src="{{ url_for('static', filename='js/lang.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  {% block scripts %}{% endblock %}
+
+  <script>
+    // Apply language on page load
+    if (window.applyLang) applyLang('{{ lang }}');
+    // Show any flash messages as toasts
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+        // showToast('{{ message | replace("'", "\\'") }}', '{{ category }}');
+      {% endfor %}
+    {% endwith %}
+  </script>
+</body>
+</html>

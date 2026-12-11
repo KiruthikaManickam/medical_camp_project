@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}Manage Areas & Pincodes{% endblock %}
+
+{% block content %}
+<div class="page-container">
+  <div class="page-header d-flex justify-content-between align-items-center">
+    <div>
+      <h1 class="page-title"><i class="bi bi-geo-alt-fill text-teal me-2"></i>Area & Pincode Management</h1>
+      <p class="page-subtitle text-muted">Create and manage service areas and pincodes for targeted camp scheduling and notifications.</p>
+    </div>
+    <button class="btn btn-teal" data-bs-toggle="modal" data-bs-target="#newAreaModal">
+      <i class="bi bi-plus-circle me-1"></i> Add New Area
+    </button>
+  </div>
+
+  <div class="card card-custom shadow-sm mb-4">
+    <div class="card-header-custom d-flex justify-content-between align-items-center">
+      <span class="fw-700">Registered Locations ({{ locations|length }})</span>
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>ID</th>
+              <th>Area / Ward</th>
+              <th>Pincode</th>
+              <th>District / Region</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for loc in locations %}
+            <tr>
+              <td><code>#{{ loc.loc_id }}</code></td>
+              <td class="fw-600">{{ loc.area_ward }}</td>
+              <td><span class="badge bg-secondary">{{ loc.pincode }}</span></td>
+              <td>{{ loc.district or 'Tamil Nadu' }}</td>
+              <td>
+                <form method="POST" action="{{ url_for('admin_delete_area', loc_id=loc.loc_id) }}" onsubmit="return confirm('Delete this area?');" style="display:inline;">
+                  <button type="submit" class="btn btn-sm btn-outline-danger">
+                    <i class="bi bi-trash"></i>
+                  </button>
+                </form>
+              </td>
+            </tr>
+            {% else %}
+            <tr>
+              <td colspan="5" class="text-center py-4 text-muted">No locations found.</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Add New Area -->
+<div class="modal fade" id="newAreaModal" tabindex="-1" aria-labelledby="newAreaModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form method="POST" action="{{ url_for('admin_add_area') }}">
+        <div class="modal-header">
+          <h5 class="modal-title" id="newAreaModalLabel"><i class="bi bi-plus-circle text-teal me-2"></i>Add Service Area / Pincode</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label fw-600">Area / Ward Name</label>
+            <input type="text" class="form-control" name="area_ward" placeholder="e.g., CS Nagar" required />
+            <small class="text-muted">Enter neighborhood, ward, or colony name (e.g., CS Nagar, Dindigul)</small>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-600">Pincode</label>
+            <input type="text" class="form-control" name="pincode" placeholder="e.g., 624001" pattern="[0-9]{6}" required />
+            <small class="text-muted">Valid 6-digit postal code</small>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-600">District / City</label>
+            <input type="text" class="form-control" name="district" placeholder="e.g., Dindigul" value="Dindigul" required />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-teal">Save Area</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}WhatsApp Alerts{% endblock %}
+
+{% block content %}
+<div class="page-container">
+
+  <div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div>
+      <h1 class="page-title"><i class="bi bi-whatsapp text-success me-2"></i>WhatsApp Alerts</h1>
+      <p class="page-subtitle text-muted">Camp notification queue and WhatsApp messages</p>
+    </div>
+  </div>
+
+  <!-- Filter chips -->
+  <div class="filter-chips mb-4" role="group" aria-label="Filter by message status">
+    <a href="{{ url_for('sms_log') }}"
+       class="filter-chip {% if not status_filter %}active{% endif %}">All</a>
+    <a href="{{ url_for('sms_log', status='mock') }}"
+       class="filter-chip filter-chip-mock {% if status_filter == 'mock' %}active{% endif %}">Queued</a>
+    <a href="{{ url_for('sms_log', status='sent') }}"
+       class="filter-chip filter-chip-sent {% if status_filter == 'sent' %}active{% endif %}">Sent</a>
+  </div>
+
+  {% if logs %}
+  <!-- Mobile: card list -->
+  <div class="d-md-none sms-card-list">
+    {% for log in logs %}
+    <div class="sms-log-card">
+      <div class="d-flex align-items-start justify-content-between mb-2">
+        <div>
+          <div class="fw-500">{{ log.patient_name or 'Unknown' }}</div>
+          <div class="text-muted small">
+            <i class="bi bi-telephone me-1"></i>{{ log.phone }}
+          </div>
+        </div>
+        <span class="status-chip status-chip-{{ log.status }}">
+          {% if log.status == 'sent' %}<i class="bi bi-check2-all me-1"></i>Sent
+          {% elif log.status == 'mock' %}<i class="bi bi-code-slash me-1"></i>Mock
+          {% else %}<i class="bi bi-x-circle me-1"></i>Failed
+          {% endif %}
+        </span>
+      </div>
+      {% if log.camp_date %}
+      <div class="text-muted small mb-1">
+        <i class="bi bi-calendar me-1"></i>Camp: {{ log.camp_date }}
+        {% if log.venue %}· {{ log.venue }}{% endif %}
+      </div>
+      {% endif %}
+      <div class="sms-message-preview">{{ log.message[:120] }}{% if log.message | length > 120 %}…{% endif %}</div>
+      <div class="d-flex align-items-center justify-content-between mt-2">
+        <div class="text-muted small">
+          <i class="bi bi-clock me-1"></i>{{ log.sent_at.strftime('%d %b %Y, %H:%M') if log.sent_at else '—' }}
+          <span class="badge bg-info-soft text-info ms-1">{{ log.lang | upper }}</span>
+        </div>
+        {% if log.whatsapp_url %}
+        <a href="{{ log.whatsapp_url }}" target="_blank" rel="noopener noreferrer"
+           class="btn btn-sm btn-success d-inline-flex align-items-center gap-1 px-3 py-1">
+          <i class="bi bi-whatsapp"></i> Send WhatsApp
+        </a>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- Desktop: table -->
+  <div class="card card-custom d-none d-md-block">
+    <div class="table-responsive">
+      <table class="table table-hover mb-0">
+        <thead class="table-light">
+          <tr>
+            <th scope="col" data-i18n="col_patient">Patient</th>
+            <th scope="col" data-i18n="col_camp">Camp</th>
+            <th scope="col" data-i18n="col_phone">Phone</th>
+            <th scope="col" data-i18n="col_message">Message</th>
+            <th scope="col" data-i18n="col_status">Status</th>
+            <th scope="col">WhatsApp</th>
+            <th scope="col" data-i18n="col_time">Time</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for log in logs %}
+          <tr>
+            <td>
+              <div class="fw-500">{{ log.patient_name or '—' }}</div>
+              {% if log.patient_id %}<div class="text-muted small"><code>{{ log.patient_id }}</code></div>{% endif %}
+            </td>
+            <td>
+              {% if log.camp_date %}
+              <div>{{ log.camp_date }}</div>
+              <div class="text-muted small">{{ log.venue or '—' }}</div>
+              {% else %}—{% endif %}
+            </td>
+            <td>{{ log.phone }}</td>
+            <td>
+              <div class="sms-message-preview sms-message-table">
+                {{ log.message[:80] }}{% if log.message | length > 80 %}…{% endif %}
+              </div>
+            </td>
+            <td>
+              <span class="status-chip status-chip-{{ log.status }}">
+                {% if log.status == 'sent' %}<i class="bi bi-check2-all me-1"></i>Sent
+                {% elif log.status == 'mock' %}<i class="bi bi-code-slash me-1"></i>Queued
+                {% else %}<i class="bi bi-x-circle me-1"></i>Failed
+                {% endif %}
+              </span>
+              <span class="badge bg-info-soft text-info ms-1">{{ log.lang | upper }}</span>
+            </td>
+            <td>
+              {% if log.whatsapp_url %}
+              <a href="{{ log.whatsapp_url }}" target="_blank" rel="noopener noreferrer"
+                 class="btn btn-sm btn-success d-inline-flex align-items-center gap-1 shadow-sm px-2 py-1"
+                 title="Send WhatsApp Message">
+                <i class="bi bi-whatsapp"></i>
+                <span>Send</span>
+              </a>
+              {% else %}
+              —
+              {% endif %}
+            </td>
+            <td class="text-muted small">
+              {{ log.sent_at.strftime('%d %b %Y %H:%M') if log.sent_at else '—' }}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {% else %}
+  <div class="empty-state py-5">
+    <i class="bi bi-whatsapp empty-state-icon text-success"></i>
+    <p class="empty-state-text">No WhatsApp alert records found.</p>
+    <a href="{{ url_for('camp_schedule') }}" class="btn btn-teal">
+      Schedule a Camp
+    </a>
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}

@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block title %}Patients{% endblock %}
+
+{% block content %}
+<div class="page-container">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title" data-i18n="patients_title">Patients</h1>
+      <p class="page-subtitle text-muted" data-i18n="patients_sub">All registered patients</p>
+    </div>
+    <a href="{{ url_for('patient_register') }}" class="btn btn-teal btn-lg">
+      <i class="bi bi-person-plus-fill me-2"></i>
+      <span data-i18n="btn_register_patient">Register Patient</span>
+    </a>
+  </div>
+
+  <!-- Search bar -->
+  <form method="GET" action="{{ url_for('admin_patients') }}" class="mb-4">
+    <div class="input-group input-group-lg shadow-sm">
+      <span class="input-group-text bg-white border-end-0">
+        <i class="bi bi-search text-teal"></i>
+      </span>
+      <input type="text" class="form-control border-start-0 ps-0" name="q"
+             value="{{ search }}"
+             placeholder="Search by name, phone, or patient ID..."
+             data-i18n-placeholder="search_patient"
+             aria-label="Search patients" />
+      <button type="submit" class="btn btn-teal px-4" data-i18n="btn_search">Search</button>
+      {% if search %}
+      <a href="{{ url_for('admin_patients') }}" class="btn btn-outline-secondary" data-i18n="btn_clear">Clear</a>
+      {% endif %}
+    </div>
+  </form>
+
+  {% if patients %}
+  <!-- Mobile: card list -->
+  <div class="d-md-none patient-card-list">
+    {% for p in patients %}
+    <div class="patient-card-row">
+      <div class="roster-avatar">{{ p.name[0] | upper }}</div>
+      <div class="patient-card-info">
+        <div class="fw-500">{{ p.name }}</div>
+        <div class="text-muted small"><code>{{ p.patient_id }}</code></div>
+        <div class="text-muted small"><i class="bi bi-telephone me-1"></i>{{ p.phone }}</div>
+        {% if p.area_ward %}
+        <div class="text-muted small"><i class="bi bi-geo-alt me-1"></i>{{ p.area_ward }}</div>
+        {% endif %}
+      </div>
+      <div>
+        {% if p.blood_group %}
+        <span class="badge bg-red-soft text-danger">{{ p.blood_group }}</span>
+        {% endif %}
+        <div class="mt-1">
+          <a href="{{ url_for('patient_passbook') }}?patient_id={{ p.patient_id }}"
+             class="btn btn-sm btn-outline-teal">
+            <i class="bi bi-journal-medical"></i>
+          </a>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- Desktop: table -->
+  <div class="card card-custom d-none d-md-block">
+    <div class="table-responsive">
+      <table class="table table-hover mb-0">
+        <thead class="table-light">
+          <tr>
+            <th data-i18n="col_name">Name</th>
+            <th data-i18n="col_patient_id">Patient ID</th>
+            <th data-i18n="col_phone">Phone</th>
+            <th data-i18n="col_area">Area / Ward</th>
+            <th data-i18n="col_blood_group">Blood Group</th>
+            <th data-i18n="col_registered">Registered</th>
+            <th data-i18n="col_actions">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in patients %}
+          <tr>
+            <td class="fw-500">{{ p.name }}</td>
+            <td><code>{{ p.patient_id }}</code></td>
+            <td>{{ p.phone }}</td>
+            <td>{{ p.area_ward or '—' }}</td>
+            <td>
+              {% if p.blood_group %}
+              <span class="badge bg-red-soft text-danger">{{ p.blood_group }}</span>
+              {% else %}—{% endif %}
+            </td>
+            <td class="text-muted small">
+              {{ p.created_at.strftime('%d %b %Y') if p.created_at and p.created_at is not string else (p.created_at[:10] if p.created_at else '—') }}
+            </td>
+            <td>
+              <a href="{{ url_for('patient_passbook') }}?patient_id={{ p.patient_id }}"
+                 class="btn btn-sm btn-outline-teal">
+                <i class="bi bi-journal-medical me-1"></i>
+                <span data-i18n="btn_passbook">Passbook</span>
+              </a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {% else %}
+  <div class="empty-state py-5">
+    <i class="bi bi-people empty-state-icon"></i>
+    <p class="empty-state-text">
+      {% if search %}
+      <span data-i18n="no_search_results">No patients match your search.</span>
+      {% else %}
+      <span data-i18n="no_patients">No patients registered yet.</span>
+      {% endif %}
+    </p>
+    <a href="{{ url_for('patient_register') }}" class="btn btn-teal" data-i18n="btn_register_patient">
+      Register First Patient
+    </a>
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}
